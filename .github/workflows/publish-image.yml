@@ -1,0 +1,171 @@
+name: publish image
+
+# Publication of a candidate image of the service (SWK-11). After a push on main whose ci
+# run succeeded, this workflow pushes the OCI archive that the `image` job of that run
+# built, tested and scanned: the published digest is the digest the tests ran, and nothing
+# is rebuilt. It signs the digest, attests its provenance and its SBOM, then announces it to
+# the fixed nonprod receiver. Pull requests, forks and other branches never reach it.
+#
+# A workflow_run workflow runs the definition of the default branch, with the privileges of
+# this repository: it executes no code of the commit it publishes. It reads only the
+# artifact of the ci run and checks it before pushing.
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+# One candidate per commit, whatever the number of ci runs that complete for it.
+concurrency:
+  group: publish-image-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/civiqhub/civiqhub-selene
+  COMMIT: ${{ github.event.workflow_run.head_sha }}
+  CI_RUN_ID: ${{ github.event.workflow_run.id }}
+  CI_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+
+jobs:
+  publish:
+    name: publish the tested image
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_branch == 'main'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment:
+      name: ghcr
+      url: https://github.com/civiqhub/civiqhub-selene/pkgs/container/civiqhub-selene
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+      contract: ${{ steps.check.outputs.contract }}
+      service: ${{ steps.check.outputs.service }}
+      engine: ${{ steps.check.outputs.engine }}
+      engine-wheel-sha256: ${{ steps.check.outputs.engine-wheel-sha256 }}
+    steps:
+      # The default branch, for the check script only; the published commit is not run.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check that the commit is on main
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$COMMIT" FETCH_HEAD
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: selene-image
+          path: dist/
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - id: check
+        name: Check that the artifact is the image of this commit
+        run: python .github/scripts/check-image-artifact.py dist --commit "$COMMIT" --github-output "$GITHUB_OUTPUT"
+      - id: push
+        name: Push the OCI archive by digest, without rebuilding it
+        env:
+          DIGEST: ${{ steps.check.outputs.digest }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          skopeo --version
+          printf '%s' "$GITHUB_TOKEN" | skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          skopeo copy --all --preserve-digests --retry-times 3 \
+            oci-archive:dist/selene-image.oci.tar "docker://$IMAGE:sha-$COMMIT"
+          published="sha256:$(skopeo inspect --raw "docker://$IMAGE:sha-$COMMIT" | sha256sum | cut -d' ' -f1)"
+          if [ "$published" != "$DIGEST" ]; then
+            echo "::error::the registry holds $published, not the tested image $DIGEST"
+            exit 1
+          fi
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the digest (keyless, identity of this workflow)
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          cosign sign --yes \
+            -a "commit=$COMMIT" -a "ci_run=$CI_RUN_ID/$CI_RUN_ATTEMPT" \
+            "$IMAGE@$DIGEST"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: dist/selene-image.cdx.json
+          push-to-registry: true
+      - name: Verify the signature as a consumer would
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          IDENTITY: https://github.com/${{ github.workflow_ref }}
+        run: |
+          cosign verify "$IMAGE@$DIGEST" \
+            --certificate-identity "$IDENTITY" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+      - name: Summary
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          CONTRACT: ${{ steps.check.outputs.contract }}
+          SERVICE: ${{ steps.check.outputs.service }}
+          ENGINE: ${{ steps.check.outputs.engine }}
+        run: |
+          {
+            echo "### Candidate image"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Image | \`$IMAGE@$DIGEST\` |"
+            echo "| Readable tag (never a pin) | \`sha-$COMMIT\` |"
+            echo "| Commit | \`$COMMIT\` |"
+            echo "| ci run | $CI_RUN_ID, attempt $CI_RUN_ATTEMPT |"
+            echo "| Contract / service / engine | $CONTRACT / $SERVICE / $ENGINE |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The event of a published candidate, sent only after every step above succeeded. The
+  # receiver is a fixed workflow of a nonprod deployment repository, named by repository
+  # variables; the token, in the environment of this job, may only run workflows there
+  # (Actions: write). Without configuration the job says so and sends nothing.
+  announce:
+    name: announce the candidate
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: nonprod-dispatch
+    permissions: {}
+    steps:
+      - name: Dispatch the candidate to the nonprod receiver
+        env:
+          GH_TOKEN: ${{ secrets.SELENE_DEPLOY_DISPATCH_TOKEN }}
+          RECEIVER_REPOSITORY: ${{ vars.SELENE_DEPLOY_REPOSITORY }}
+          RECEIVER_WORKFLOW: ${{ vars.SELENE_DEPLOY_WORKFLOW }}
+          RECEIVER_REF: ${{ vars.SELENE_DEPLOY_REF || 'main' }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+          CONTRACT: ${{ needs.publish.outputs.contract }}
+          SERVICE: ${{ needs.publish.outputs.service }}
+          ENGINE: ${{ needs.publish.outputs.engine }}
+          ENGINE_WHEEL_SHA256: ${{ needs.publish.outputs.engine-wheel-sha256 }}
+          PUBLISH_RUN: ${{ github.run_id }}/${{ github.run_attempt }}
+        run: |
+          if [ -z "$RECEIVER_REPOSITORY" ] || [ -z "$RECEIVER_WORKFLOW" ] || [ -z "$GH_TOKEN" ]; then
+            echo "::notice::No nonprod receiver is configured: the candidate is published and not announced."
+            exit 0
+          fi
+          gh workflow run "$RECEIVER_WORKFLOW" --repo "$RECEIVER_REPOSITORY" --ref "$RECEIVER_REF" \
+            -f image="$IMAGE" -f digest="$DIGEST" -f commit="$COMMIT" \
+            -f source_repository="$GITHUB_REPOSITORY" -f ci_run="$CI_RUN_ID/$CI_RUN_ATTEMPT" \
+            -f publish_run="$PUBLISH_RUN" -f contract_version="$CONTRACT" \
+            -f service_version="$SERVICE" -f engine_version="$ENGINE" \
+            -f engine_wheel_sha256="$ENGINE_WHEEL_SHA256"
+          echo "Announced $IMAGE@$DIGEST to $RECEIVER_REPOSITORY ($RECEIVER_WORKFLOW@$RECEIVER_REF)." >> "$GITHUB_STEP_SUMMARY"
