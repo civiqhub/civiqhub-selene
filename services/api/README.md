@@ -415,13 +415,60 @@ justified and expiring exception for it. The job also writes a CycloneDX invento
 
 **Publication (SWK-11).** The `image` job of the CI uploads the artifact `selene-image`:
 `selene-image.oci.tar`, `image-metadata.json`, `selene-image.cdx.json` and the reports.
-The publication pushes that archive, never a rebuild, and checks that the registry
-digest equals `image_digest`. With the containerd image store,
-`docker load --input selene-image.oci.tar` then `docker push` of its tag keeps the
-digest (checked against a local registry); `crane push` or `skopeo copy oci-archive:`
-do too. Signature, provenance and the dispatch to the infrastructure apply to that
-digest. Before it publishes, the workflow checks that the `service`,
-`contract compatibility` and `image` checks passed on the same commit.
+[`publish-image.yml`](../../.github/workflows/publish-image.yml) publishes it after a
+push on `main` whose `ci` run succeeded, so every check of that commit (`service`,
+`contract compatibility`, `image` and the others) has passed; a pull request, a fork or
+another branch publishes nothing. It runs the definition of the default branch, never
+code of the published commit, and in order:
+
+1. checks that the commit is on `main`, then that the artifact is the tested image of
+   that commit ([`check-image-artifact.py`](../../.github/scripts/check-image-artifact.py):
+   the commit of the metadata, the hash of the archive, an index that is exactly
+   `image_digest`, an SBOM, and values of a closed form);
+2. pushes the archive with `skopeo copy --all --preserve-digests` to
+   `ghcr.io/civiqhub/civiqhub-selene:sha-<commit>`, never a rebuild, and fails unless the
+   registry digest equals `image_digest` (the same copy, checked on a real image, keeps
+   the digest);
+3. signs the digest with cosign (keyless, the identity of this workflow), attests its
+   build provenance and its CycloneDX SBOM in the registry, and verifies the signature
+   as a consumer would;
+4. only then, announces the candidate to the nonprod receiver.
+
+One candidate per commit: runs for the same commit are serialised. The readable tag
+`sha-<commit>` is never a pin; a deployment pins `ghcr.io/civiqhub/civiqhub-selene@<digest>`.
+A consumer verifies the signature with:
+
+```bash
+cosign verify ghcr.io/civiqhub/civiqhub-selene@<digest> \
+  --certificate-identity https://github.com/civiqhub/civiqhub-selene/.github/workflows/publish-image.yml@refs/heads/develop \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+gh attestation verify oci://ghcr.io/civiqhub/civiqhub-selene@<digest> --repo civiqhub/civiqhub-selene
+```
+
+(`refs/heads/develop`: a `workflow_run` workflow runs, and signs, from the default
+branch.) The official paths stay as they are: the tags `v*`, the release approvals and
+Trusted Publishing on PyPI; a fix of the server needs no engine release.
+
+**Candidate event.** The receiver is one fixed `workflow_dispatch` workflow of a nonprod
+deployment repository, named by the repository variables `SELENE_DEPLOY_REPOSITORY`,
+`SELENE_DEPLOY_WORKFLOW` and `SELENE_DEPLOY_REF` (default `main`). The token
+`SELENE_DEPLOY_DISPATCH_TOKEN`, a secret of the environment `nonprod-dispatch`, may only
+run workflows there (Actions: write, nothing else). Without them, the candidate is
+published and the job says that nothing was announced. The inputs, all strings of a
+closed form, are data for the receiver and never a script:
+
+| Input | Value |
+| --- | --- |
+| `image` | `ghcr.io/civiqhub/civiqhub-selene` |
+| `digest` | `sha256:<64 hex>`, the index digest of the tested image |
+| `commit` | the 40 hexadecimal characters of the commit on `main` |
+| `source_repository` | `civiqhub/civiqhub-selene` |
+| `ci_run` | `<run id>/<attempt>` of the `ci` run that built and tested the image |
+| `publish_run` | `<run id>/<attempt>` of the publication |
+| `contract_version`, `service_version`, `engine_version`, `engine_wheel_sha256` | from `image-metadata.json` |
+
+The receiver verifies the signature and the provenance itself before it deploys, pins
+the digest and never deploys to production on this event.
 
 **Image metadata.** OCI labels `org.opencontainers.image.source`, `.revision` (commit),
 `.version` (service version), `.licenses`, `.base.name`, and
