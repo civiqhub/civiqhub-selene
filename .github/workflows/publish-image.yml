@@ -79,7 +79,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           skopeo --version
-          printf '%s' "$GITHUB_TOKEN" | skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          # docker login writes ~/.docker/config.json, which skopeo, cosign and the attest
+          # actions all read; skopeo login would keep the credential to itself.
+          printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           skopeo copy --all --preserve-digests --retry-times 3 \
             oci-archive:dist/selene-image.oci.tar "docker://$IMAGE:sha-$COMMIT"
           published="sha256:$(skopeo inspect --raw "docker://$IMAGE:sha-$COMMIT" | sha256sum | cut -d' ' -f1)"
