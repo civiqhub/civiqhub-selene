@@ -480,3 +480,36 @@ same values, with the service wheel hash, in `/app/build-info.json`, which
 `python /app/contract/selene_contract.py check --url ... --ca-file ... --token-file ...`
 exits 0 only when contract v1 holds against the deployed service, and prints a JSON
 report without individual data.
+
+**Active probe (SBN-2).** The same image holds the probe that replays the contract next
+to the service, for the selene-bench:
+`python /app/contract/selene_probe.py --url ... --ca-file ... --token-file ... --metrics-port 9465`
+runs the consumer suite of v1 every `--interval` seconds (900 by default), with its
+synthetic reference computations, and serves the outcome as Prometheus metrics on its
+own port. It runs as its own Deployment in the namespace of the service, with a token of
+the token file of the service, and needs no Kubernetes token. It never takes the slot
+from the backend: a run starts only when `GET /v1/service` says the service accepts a
+computation, and a run refused as busy counts as `busy`, retried after `--busy-retry`
+seconds (60). Its log holds one JSON line per run: the outcome, the duration and the
+failed checks with their reason, never a job, a key, a vote, a pseudonym or a
+membership. `--once` runs the suite once, prints the report and exits 0 only if it
+passed.
+
+| Metric | Labels | Meaning |
+| --- | --- | --- |
+| `selene_probe_contract_ok` | | 1 when the last completed run passed every check, 0 otherwise |
+| `selene_probe_check_passed` | `check`: the names of the suite | each check of the last completed run |
+| `selene_probe_reference_match` | `reference`: `coclustering-single-1`, `coclustering-single-2` | the last computation of the reference gave its expected result, within the tolerances of the fixtures |
+| `selene_probe_reference_info` | one per reference | `sha256:` of the bytes of its `reference.expected.json` |
+| `selene_probe_runs_total` | `outcome`: `passed`, `failed`, `busy`, `unreachable` | runs |
+| `selene_probe_duration_seconds` | | duration of the last completed run |
+| `selene_probe_last_run_timestamp_seconds` | | start of the last run, whatever its outcome |
+| `selene_probe_last_completed_timestamp_seconds` | | start of the last run that passed or failed |
+| `selene_probe_last_success_timestamp_seconds` | | start of the last run that passed |
+| `selene_probe_interval_seconds` | | the interval between runs |
+
+**Pinned references.** [`contract/fixtures/v1/references.sha256`](contract/fixtures/v1/references.sha256)
+holds the SHA-256 of each `reference.expected.json`, in the format of `sha256sum`. A test
+fails when a reference result changes without this file: a new reference is a
+scientific change, written in the changelog, and the fingerprints the probe reports
+say which reference each environment compares with.
