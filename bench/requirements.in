@@ -1,0 +1,9 @@
+# Runtime dependencies of the selene-bench image, locked with their hashes in
+# requirements.lock. Regenerate the lock from the root of the repository with:
+#
+#   uv pip compile bench/requirements.in --generate-hashes --python-version 3.13 \
+#     --python-platform x86_64-manylinux_2_28 --output-file bench/requirements.lock
+#
+# The same versions as the service (services/api/requirements.lock).
+starlette==1.10.0
+uvicorn==0.54.0

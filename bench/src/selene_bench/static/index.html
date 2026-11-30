@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>SELENE bench</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>SELENE bench</h1>
+    <p class="sub">Live audit of the deployed SELENE services: contract, references, health and pipeline.</p>
+  </div>
+  <div class="meta">
+    <span id="overall" class="pill unknown">connecting</span>
+    <span id="updated" class="muted">no snapshot yet</span>
+    <span id="link" class="muted">stream: connecting</span>
+  </div>
+</header>
+<main>
+  <section id="warning" class="banner" hidden></section>
+  <section id="cross" class="cross"></section>
+  <section id="environments" class="grid"></section>
+</main>
+<footer class="muted">Read only. Every figure comes from the central Prometheus; no job, input or result is shown.</footer>
+</body>
+</html>

@@ -25,9 +25,10 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -m pip install --upgrade pip
-      # mypy also checks the service, its contract client, its fixtures and its tests.
+      # mypy also checks the service, its contract client, its fixtures and its tests, and the
+      # bench.
       - run: >-
-          python -m pip install -e ".[viz]" -e services/api
+          python -m pip install -e ".[viz]" -e services/api -e bench
           --group lint --group services/api/pyproject.toml:lint
       - run: ruff check
       - run: ruff format --check
@@ -200,6 +201,64 @@ jobs:
             dist/image-metadata.json
             dist/selene-image.cdx.json
             dist/image-report/
+          retention-days: 7
+
+  # selene-bench (bench/): its tests on the locked runtime, then its image, built once, smoke
+  # tested as tools-mks runs it, scanned, and uploaded for publish-image.yml to push as is.
+  bench:
+    name: bench
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --upgrade pip
+      - name: Install the locked runtime and the test tools
+        run: |
+          python -m pip install --require-hashes --no-deps -r bench/requirements.lock
+          python -m pip install --group bench/pyproject.toml:test
+      - name: Test the bench
+        working-directory: bench
+        run: pytest
+      - name: Use the containerd image store, where a built image is its index digest
+        run: |
+          sudo python3 - <<'PYTHON'
+          import json, pathlib
+          path = pathlib.Path("/etc/docker/daemon.json")
+          config = json.loads(path.read_text()) if path.exists() else {}
+          config.setdefault("features", {})["containerd-snapshotter"] = True
+          path.write_text(json.dumps(config, indent=2))
+          PYTHON
+          sudo systemctl restart docker
+      - name: Build the image
+        run: bench/image/build.sh selene-bench:candidate
+      - name: Smoke test the image
+        run: bench/image/smoke.sh selene-bench:candidate
+      - name: Scan the image (HIGH and CRITICAL with a fix fail)
+        run: |
+          docker run --rm --volume "$PWD:/work:ro" "$TRIVY" image --quiet \
+            --input /work/dist/bench/selene-bench.oci.tar --scanners vuln \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --ignorefile /work/services/api/image/trivyignore.yaml --format table
+        env:
+          TRIVY: ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+      - name: Write the software bill of materials
+        run: |
+          docker run --rm --volume "$PWD:/work" "$TRIVY" image --quiet \
+            --input /work/dist/bench/selene-bench.oci.tar --format cyclonedx \
+            --output /work/dist/bench/selene-bench.cdx.json
+        env:
+          TRIVY: ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: selene-bench-image
+          path: |
+            dist/bench/selene-bench.oci.tar
+            dist/bench/image-metadata.json
+            dist/bench/selene-bench.cdx.json
           retention-days: 7
 
   # The core and the ordinal family must live without NumPy.
