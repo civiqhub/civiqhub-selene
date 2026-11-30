@@ -1,0 +1,5 @@
+# The image of the bench reads only these files of bench/ (bench/Dockerfile).
+*
+!requirements.lock
+!src/selene_bench/
+**/__pycache__
