@@ -128,7 +128,12 @@ class TestArtifact:
         assert all(
             path.startswith("/app/contract/fixtures/")
             or path
-            in {"/app/build-info.json", "/app/openapi.yaml", "/app/contract/selene_contract.py"}
+            in {
+                "/app/build-info.json",
+                "/app/openapi.yaml",
+                "/app/contract/selene_contract.py",
+                "/app/contract/selene_probe.py",
+            }
             for path in ours
         ), ours
 
@@ -230,6 +235,40 @@ class TestService:
         )
         assert result.returncode == 0, result.stdout + result.stderr
         assert all(entry["passed"] for entry in json.loads(result.stdout)["checks"])
+
+    def test_the_probe_inside_the_image_replays_the_contract(
+        self, deploy: Deploy, image: str, network: str
+    ) -> None:
+        deployment = deploy("dev")
+        files = pathlib.Path(deployment.certificates.authority).parent
+        result = docker(
+            "run",
+            "--rm",
+            "--network",
+            network,
+            "--read-only",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--volume",
+            f"{files}:/etc/selene:ro",
+            image,
+            "python",
+            "/app/contract/selene_probe.py",
+            "--url",
+            f"https://{deployment.name}:8443",
+            "--ca-file",
+            "/etc/selene/ca.pem",
+            "--token-file",
+            "/etc/selene/token",
+            "--once",
+            check=False,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        report = json.loads(result.stdout[result.stdout.index("{\n") :])
+        assert report["outcome"] == "passed"
+        assert set(report["references"]) == {"coclustering-single-1", "coclustering-single-2"}
 
     def test_the_logs_carry_no_secret_and_no_data(self, deploy: Deploy) -> None:
         deployment = deploy("dev")

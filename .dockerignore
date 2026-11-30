@@ -6,5 +6,6 @@
 !services/api/requirements.lock
 !services/api/openapi.yaml
 !services/api/contract/selene_contract.py
+!services/api/contract/selene_probe.py
 !services/api/contract/fixtures/
 **/__pycache__

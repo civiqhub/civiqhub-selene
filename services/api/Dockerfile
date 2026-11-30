@@ -99,9 +99,11 @@ RUN python -m pip uninstall --yes --quiet pip \
 
 COPY --from=build /opt/selene /opt/selene
 COPY --from=build /app/build-info.json /app/build-info.json
-# The contract, its client and its TEST ONLY fixtures, for the acceptance job.
+# The contract, its client, the active probe and the TEST ONLY fixtures, for the acceptance
+# job and the probe that replays the contract next to the service.
 COPY services/api/openapi.yaml /app/openapi.yaml
 COPY services/api/contract/selene_contract.py /app/contract/selene_contract.py
+COPY services/api/contract/selene_probe.py /app/contract/selene_probe.py
 COPY services/api/contract/fixtures/ /app/contract/fixtures/
 
 ENV PATH=/opt/selene/bin:${PATH} \
