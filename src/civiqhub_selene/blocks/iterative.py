@@ -10,10 +10,17 @@ estimator writes three hooks and never writes a loop nor draws a seed::
     _start(data, rng)                           -> a starting state
     _step(data, state)                          -> the state after one full iteration
     _finish(data, state, history, computation)  -> the public value
+
+A run can be watched with :func:`civiqhub_selene.observe.observing`: each start, its
+initialization, each iteration and the finish send an event, with the sizes a concrete
+estimator gives in :meth:`IterativeEstimator._facts` and the costs it documents in
+``complexity``.
 """
 
 import math
+import time
 from abc import abstractmethod
+from collections.abc import Callable, Mapping
 from typing import ClassVar, Generic, Protocol, TypeVar, final
 
 import numpy as np
@@ -21,6 +28,7 @@ import numpy as np
 from civiqhub_selene.blocks._numerics import History, iterate
 from civiqhub_selene.errors import EstimatorDefinitionError
 from civiqhub_selene.estimator import DataT_contra, Estimator, ValueT_co
+from civiqhub_selene.observe import Event, Fact, emit, is_observed, stage
 
 __all__ = ["HasObjective", "IterativeEstimator"]
 
@@ -64,10 +72,18 @@ class IterativeEstimator(
         n_starts: Number of random starts; the best one is kept.
         max_iterations: Largest number of iterations of a start.
         tolerance: Gain of objective under which a start stops.
+
+    Class attribute a concrete subclass may declare:
+
+    Attributes:
+        complexity: The cost of one call of each hook, keyed by stage
+            (``initialization``, ``iteration``, ``finish``), in the letters of
+            :data:`civiqhub_selene.observe.SYMBOLS`. The events of a watched run carry it.
     """
 
     stochastic: ClassVar[bool] = True
     dependencies: ClassVar[tuple[str, ...]] = ("numpy",)
+    complexity: ClassVar[Mapping[str, str]] = {}
 
     n_starts: int
     max_iterations: int
@@ -83,21 +99,119 @@ class IterativeEstimator(
 
     @final
     def _compute(self, data: DataT_contra, *, seed: int, computation: str) -> ValueT_co:
-        best: tuple[StateT, History] | None = None
-        for start_seed in np.random.SeedSequence(seed).spawn(self.n_starts):
-            rng = np.random.default_rng(start_seed)
-            state, history = iterate(
-                lambda current: self._step(data, current),
-                self._start(data, rng),
-                gap=lambda old, new: float(new.objective) - float(old.objective),
-                value=lambda current: float(current.objective),
-                tolerance=self.tolerance,
-                max_iterations=self.max_iterations,
+        observed = is_observed()
+        cls = type(self)
+        where = f"{cls.__module__}.{cls.__qualname__}"
+        costs = cls.complexity
+        if observed:
+            method = cls.method()
+            emit(
+                Event(
+                    "run_started",
+                    "run",
+                    f"{where}._compute",
+                    facts={
+                        "method": method.name,
+                        "version": method.version,
+                        "n_starts": int(self.n_starts),
+                        "max_iterations": int(self.max_iterations),
+                        "tolerance": float(self.tolerance),
+                        **self._facts(data),
+                    },
+                )
             )
-            if best is None or _comparable(state.objective) > _comparable(best[0].objective):
-                best = (state, history)
+        began = time.perf_counter()
+        best: tuple[int, StateT, History] | None = None
+        total_iterations = 0
+        for index, start_seed in enumerate(np.random.SeedSequence(seed).spawn(self.n_starts)):
+            with stage("start", f"{where}._compute", start=index) as start_facts:
+                rng = np.random.default_rng(start_seed)
+                with stage(
+                    "initialization",
+                    f"{where}._start",
+                    complexity=costs.get("initialization"),
+                    start=index,
+                ):
+                    first = self._start(data, rng)
+                state, history = iterate(
+                    (
+                        self._timed_step(data, index, f"{where}._step", costs.get("iteration"))
+                        if observed
+                        else lambda current: self._step(data, current)
+                    ),
+                    first,
+                    gap=lambda old, new: float(new.objective) - float(old.objective),
+                    value=lambda current: float(current.objective),
+                    tolerance=self.tolerance,
+                    max_iterations=self.max_iterations,
+                )
+                total_iterations += history.n_iterations
+                start_facts.update(
+                    n_iterations=history.n_iterations,
+                    converged=history.converged,
+                    objective=float(state.objective),
+                )
+            if best is None or _comparable(state.objective) > _comparable(best[1].objective):
+                best = (index, state, history)
         assert best is not None, "n_starts is at least 1"
-        return self._finish(data, best[0], best[1], computation)
+        kept, state, history = best
+        with stage("finish", f"{where}._finish", complexity=costs.get("finish")):
+            value = self._finish(data, state, history, computation)
+        if observed:
+            emit(
+                Event(
+                    "run_ended",
+                    "run",
+                    f"{where}._compute",
+                    elapsed_seconds=time.perf_counter() - began,
+                    facts={
+                        "kept_start": kept,
+                        "n_iterations": total_iterations,
+                        "converged": history.converged,
+                        "objective": float(state.objective),
+                    },
+                )
+            )
+        return value
+
+    def _timed_step(
+        self, data: DataT_contra, start: int, function: str, complexity: str | None
+    ) -> Callable[[StateT], StateT]:
+        """Return ``_step`` on ``data``, sending one ``iteration`` event after each call."""
+        count = 0
+
+        def step(current: StateT) -> StateT:
+            nonlocal count
+            began = time.perf_counter()
+            new = self._step(data, current)
+            elapsed = time.perf_counter() - began
+            count += 1
+            emit(
+                Event(
+                    "iteration",
+                    "iteration",
+                    function,
+                    complexity,
+                    start,
+                    count,
+                    elapsed,
+                    {
+                        "objective": float(new.objective),
+                        "gain": float(new.objective) - float(current.objective),
+                    },
+                )
+            )
+            return new
+
+        return step
+
+    def _facts(self, data: DataT_contra) -> Mapping[str, Fact]:
+        """Return the sizes and settings a watched run reports: numbers, names and flags.
+
+        Called only when an observer is installed. Never a vote, an identifier or a
+        membership.
+        """
+        return {}
 
     @abstractmethod
     def _start(self, data: DataT_contra, rng: np.random.Generator) -> StateT:
