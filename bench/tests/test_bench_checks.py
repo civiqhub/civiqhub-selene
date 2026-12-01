@@ -85,6 +85,24 @@ def test_nothing_known_is_unknown() -> None:
     assert report["failed_queries"] == ["ready"]
 
 
+def test_an_unread_source_never_passes() -> None:
+    # Every query failed: the checks that read an absence of series as good news
+    # (no failed computation, no restart) must not pass.
+    report = audit({}, [DEV], now=NOW, failed_queries=sorted(QUERIES))
+    found = statuses(report)
+    assert "pass" not in found.values()
+    assert found["SB-H1"] == "unknown"
+    assert found["SB-H3"] == "unknown"
+    assert report["status"] == "unknown"
+
+
+def test_one_failed_query_makes_only_its_check_unknown() -> None:
+    results = {name: samples for name, samples in healthy(DEV).items() if name != "failed_1h"}
+    found = statuses(audit(results, [DEV], now=NOW, failed_queries=["failed_1h"]))
+    assert found["SB-H1"] == "unknown"
+    assert found["SB-H3"] == "pass"
+
+
 def test_promotion_compares_the_service_digests() -> None:
     other = "sha256:" + "c" * 64
     same = audit(merge(healthy(DEV), healthy(STAGING)), [DEV, STAGING], now=NOW)
