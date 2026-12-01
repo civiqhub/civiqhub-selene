@@ -134,6 +134,7 @@ def test_https_verifies_certificates() -> None:
     assert client._context is not None
     assert client._context.verify_mode.name == "CERT_REQUIRED"
     assert client._context.check_hostname
+    assert not client._context.verify_flags & ssl.VERIFY_X509_STRICT
 
 
 def test_a_range_query(server: str) -> None:

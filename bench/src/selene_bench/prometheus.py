@@ -62,6 +62,10 @@ class PrometheusClient:
         if self.base_url.startswith("https://"):
             context = ssl.create_default_context(cafile=str(ca_file) if ca_file else None)
             context.minimum_version = ssl.TLSVersion.TLSv1_2
+            # Python 3.13 turns on VERIFY_X509_STRICT, which refuses a root without the
+            # keyUsage extension, like the internal PKI root of Paris. The chain, the
+            # expiry and the host name are still verified.
+            context.verify_flags &= ~ssl.VERIFY_X509_STRICT
             self._context = context
 
     def _authorization(self) -> str | None:
