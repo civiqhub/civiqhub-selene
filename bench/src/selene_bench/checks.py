@@ -102,12 +102,25 @@ def worst(statuses: Iterable[str]) -> str:
     return min(judged, key=STATUSES.index) if judged else "pass"
 
 
+UNREAD = "Prometheus did not answer this query: no verdict."
+
+
 class _Series:
     """The samples of one query that belong to one environment."""
 
-    def __init__(self, results: Mapping[str, Sequence[Sample]], env: Environment) -> None:
+    def __init__(
+        self,
+        results: Mapping[str, Sequence[Sample]],
+        env: Environment,
+        failed: Iterable[str] = (),
+    ) -> None:
         self._results = results
         self._env = env
+        self._failed = frozenset(failed)
+
+    def unread(self, name: str) -> bool:
+        """Prometheus did not answer ``name``: its absence of series proves nothing."""
+        return name in self._failed or name not in self._results
 
     def of(self, name: str) -> list[Sample]:
         return [
@@ -258,7 +271,9 @@ def _environment_checks(series: _Series, now: float) -> list[Check]:
 
     failed_1h = {k: v for k, v in series.by("failed_1h", "reason").items() if v >= 0.5}
     checks.append(
-        Check(
+        Check("SB-H1", "Failed computations (1 h)", "unknown", UNREAD)
+        if series.unread("failed_1h")
+        else Check(
             "SB-H1",
             "Failed computations (1 h)",
             "fail" if failed_1h else "pass",
@@ -282,7 +297,9 @@ def _environment_checks(series: _Series, now: float) -> list[Check]:
     )
     restarts = {k: v for k, v in series.by("restarts_24h", "container").items() if v >= 0.5}
     checks.append(
-        Check(
+        Check("SB-H3", "Container restarts (24 h)", "unknown", UNREAD)
+        if series.unread("restarts_24h")
+        else Check(
             "SB-H3",
             "Container restarts (24 h)",
             "warn" if restarts else "pass",
@@ -384,10 +401,15 @@ def audit(
     now: float,
     failed_queries: Iterable[str] = (),
 ) -> dict[str, Any]:
-    """Return the audit of ``environments`` from the results of :data:`QUERIES`."""
+    """Return the audit of ``environments`` from the results of :data:`QUERIES`.
+
+    A check whose query is missing from ``results`` or named in ``failed_queries`` is
+    ``unknown``: a source that could not be read never gives a ``pass``.
+    """
+    failed_queries = tuple(failed_queries)
     per_env: dict[str, dict[str, Any]] = {}
     for env in environments:
-        series = _Series(results, env)
+        series = _Series(results, env, failed_queries)
         checks = _environment_checks(series, now)
         digests: Mapping[str, str] = next(
             (c.facts.get("digests", {}) for c in checks if c.id == "SB-P2"), {}

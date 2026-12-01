@@ -10,7 +10,7 @@ Changes to a method, its parameters or its reference vectors are listed explicit
 
 ### Changed
 
-- `publish-image.yml` checks the privacy of the selene-bench package against the registry itself (authenticated: does it exist; anonymous: is it refused), no longer through the packages REST API, which answers 404 to the workflow token: the first run of 30/11 stopped without pushing the placeholder. A first run now pushes the empty placeholder and stops; its summary gives the cosign signing identity.
+- selene-bench: a check that reads an absence of series as good news (no failed computation in the last hour, no container restart) is `unknown` when Prometheus did not answer its query, never `pass`. Seen on the first live run of 1/12, where Prometheus could not be read and those two checks passed.
 - The development branch carries the version `0.4.0.dev0`, so that the provenance of a result computed from it (`engine_version`) cannot be mistaken for the published 0.3.0.
 
 ### Added
