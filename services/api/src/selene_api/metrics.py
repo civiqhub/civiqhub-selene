@@ -19,6 +19,26 @@ Signals an operator reads without looking at any data:
   ``selene_worker_memory_limit_bytes``;
 - a token file without valid token: ``selene_token_usable == 0``;
 - versions: ``selene_build_info``.
+
+Signals of the algorithm, from the progress the computation process reports
+(:mod:`selene_api.progress`):
+
+- the duration of each stage, by model: ``selene_compute_stage_seconds{model,stage}``
+  (``run``, ``start``, ``initialization``, ``spectral_embedding``,
+  ``spectral_embedding_cached``, ``spectral_clustering``, ``finish``);
+- the duration of one iteration, by model, class of shape and class of size:
+  ``selene_compute_iteration_seconds{model,shape,size}``;
+- iterations a start needs, and whether it converged:
+  ``selene_compute_iterations_per_start{model,converged}``,
+  ``selene_compute_starts_total{model,converged}``;
+- inner loops: ``selene_compute_inner_loop_iterations{loop}``,
+  ``selene_compute_inner_loop_seconds{loop}``;
+- where the running computation stands: ``selene_compute_current_stage{stage}`` (1 for
+  the stage running), ``selene_compute_current{quantity}`` (shape, sizes, start,
+  iteration; all 0 when idle);
+- the function behind each stage and its cost: ``selene_compute_stage_info``;
+- the settings of the computation process: ``selene_worker_timeout_seconds``,
+  ``selene_worker_cpu_limit_seconds``, ``selene_worker_threads``.
 """
 
 import threading
@@ -34,10 +54,25 @@ from prometheus_client import (
     start_http_server,
 )
 
-__all__ = ["DURATION_BUCKETS", "Metrics"]
+__all__ = [
+    "DURATION_BUCKETS",
+    "ITERATION_BUCKETS",
+    "ITERATION_COUNT_BUCKETS",
+    "STAGE_BUCKETS",
+    "Metrics",
+]
 
 DURATION_BUCKETS = (0.5, 1.0, 2.0, 5.0, 10.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1800.0, 3600.0)
 """Buckets of the computation duration, in seconds."""
+
+STAGE_BUCKETS = (0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1.0, 5.0, 10.0, 30.0, 60.0, 300.0, 1800.0)
+"""Buckets of the duration of a stage of the algorithm, in seconds."""
+
+ITERATION_BUCKETS = (0.0001, 0.0005, 0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1.0, 5.0, 30.0)
+"""Buckets of the duration of one iteration, in seconds."""
+
+ITERATION_COUNT_BUCKETS = (1, 2, 3, 5, 10, 20, 50, 100, 200, 500, 1000)
+"""Buckets of a number of iterations."""
 
 
 class Metrics:
@@ -106,6 +141,92 @@ class Metrics:
         self.tls_reload_failures = Counter(
             "selene_tls_reload_failures",
             "Certificate files that could not be loaded; the previous certificate stays.",
+            registry=registry,
+        )
+        self.stage_duration = Histogram(
+            "selene_compute_stage_seconds",
+            "Duration of a stage of the algorithm, by model.",
+            ["model", "stage"],
+            buckets=STAGE_BUCKETS,
+            registry=registry,
+        )
+        self.iteration_duration = Histogram(
+            "selene_compute_iteration_seconds",
+            "Duration of one iteration, by model, class of shape (QxL) and class of size (cells).",
+            ["model", "shape", "size"],
+            buckets=ITERATION_BUCKETS,
+            registry=registry,
+        )
+        self.iterations_per_start = Histogram(
+            "selene_compute_iterations_per_start",
+            "Iterations a start ran, by model and convergence.",
+            ["model", "converged"],
+            buckets=ITERATION_COUNT_BUCKETS,
+            registry=registry,
+        )
+        self.compute_starts = Counter(
+            "selene_compute_starts",
+            "Starts run, by model and convergence.",
+            ["model", "converged"],
+            registry=registry,
+        )
+        self.compute_runs = Counter(
+            "selene_compute_runs",
+            "Runs of the algorithm started, by model, class of shape and class of size.",
+            ["model", "shape", "size"],
+            registry=registry,
+        )
+        self.compute_iterations = Counter(
+            "selene_compute_iterations",
+            "Iterations run, by model.",
+            ["model"],
+            registry=registry,
+        )
+        self.inner_loop_iterations = Histogram(
+            "selene_compute_inner_loop_iterations",
+            "Iterations of an inner loop, by loop.",
+            ["loop"],
+            buckets=ITERATION_COUNT_BUCKETS,
+            registry=registry,
+        )
+        self.inner_loop_duration = Histogram(
+            "selene_compute_inner_loop_seconds",
+            "Duration of an inner loop, by loop.",
+            ["loop"],
+            buckets=ITERATION_BUCKETS,
+            registry=registry,
+        )
+        self.compute_stage = Gauge(
+            "selene_compute_current_stage",
+            "1 for the stage the running computation is in, 0 for the others.",
+            ["stage"],
+            registry=registry,
+        )
+        self.compute_current = Gauge(
+            "selene_compute_current",
+            "Shape, sizes and position of the running computation; 0 when idle.",
+            ["quantity"],
+            registry=registry,
+        )
+        self.stage_info = Gauge(
+            "selene_compute_stage_info",
+            "The Python function behind each stage of a model and its cost; always 1.",
+            ["model", "stage", "function", "complexity"],
+            registry=registry,
+        )
+        self.worker_timeout = Gauge(
+            "selene_worker_timeout_seconds",
+            "Time limit of a computation.",
+            registry=registry,
+        )
+        self.worker_cpu_limit = Gauge(
+            "selene_worker_cpu_limit_seconds",
+            "CPU-time limit of a computation process.",
+            registry=registry,
+        )
+        self.worker_threads = Gauge(
+            "selene_worker_threads",
+            "Threads of the numerical libraries in a computation process.",
             registry=registry,
         )
         self._server: Any = None
