@@ -10,6 +10,7 @@ Changes to a method, its parameters or its reference vectors are listed explicit
 
 ### Changed
 
+- selene-bench 0.2.1: when Prometheus cannot be reached, the `queries_failed` log names the cause, not only `URLError`: the class of the underlying error (`TimeoutError`, `ConnectionRefusedError`, `SSLCertVerificationError`…) and, for TLS, its OpenSSL reason (`CERTIFICATE_VERIFY_FAILED`). Never the message, the address or a credential. The first live run of 1/12 only logged `URLError`, which did not tell the network from the certificate.
 - selene-bench: a check that reads an absence of series as good news (no failed computation in the last hour, no container restart) is `unknown` when Prometheus did not answer its query, never `pass`. Seen on the first live run of 1/12, where Prometheus could not be read and those two checks passed.
 - The development branch carries the version `0.4.0.dev0`, so that the provenance of a result computed from it (`engine_version`) cannot be mistaken for the published 0.3.0.
 
