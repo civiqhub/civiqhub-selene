@@ -7,14 +7,16 @@ import base64
 import http.server
 import json
 import pathlib
+import ssl
 import threading
+import urllib.error
 import urllib.parse
 from collections.abc import Iterator
 from typing import Any, ClassVar
 
 import pytest
 
-from selene_bench.prometheus import PrometheusClient, PrometheusError, Sample, Series
+from selene_bench.prometheus import PrometheusClient, PrometheusError, Sample, Series, _cause
 
 SECRET = "s3cret-password-never-shown"
 
@@ -114,8 +116,17 @@ def test_errors_name_no_secret(
 
 
 def test_unreachable() -> None:
-    with pytest.raises(PrometheusError, match="unreachable"):
+    with pytest.raises(PrometheusError, match="unreachable: URLError/ConnectionRefusedError"):
         PrometheusClient("http://127.0.0.1:9", timeout=2).query("up")
+
+
+def test_the_cause_names_a_tls_failure_without_its_message() -> None:
+    failure = ssl.SSLCertVerificationError(1, "certificate verify failed: secret detail")
+    failure.reason = "CERTIFICATE_VERIFY_FAILED"
+    cause = _cause(urllib.error.URLError(failure))
+    assert cause == "URLError/SSLCertVerificationError/CERTIFICATE_VERIFY_FAILED"
+    assert _cause(urllib.error.URLError(TimeoutError())) == "URLError/TimeoutError"
+    assert _cause(urllib.error.URLError("no address")) == "URLError"
 
 
 def test_https_verifies_certificates() -> None:
