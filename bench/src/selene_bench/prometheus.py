@@ -62,6 +62,10 @@ class PrometheusClient:
         if self.base_url.startswith("https://"):
             context = ssl.create_default_context(cafile=str(ca_file) if ca_file else None)
             context.minimum_version = ssl.TLSVersion.TLSv1_2
+            # Python 3.13 turns on VERIFY_X509_STRICT, which refuses a root without the
+            # keyUsage extension, like the internal PKI root of Paris. The chain, the
+            # expiry and the host name are still verified.
+            context.verify_flags &= ~ssl.VERIFY_X509_STRICT
             self._context = context
 
     def _authorization(self) -> str | None:
@@ -130,10 +134,22 @@ class PrometheusClient:
             with error:
                 raise PrometheusError(f"Prometheus answered {error.code}") from None
         except (OSError, ValueError) as error:
-            raise PrometheusError(f"Prometheus unreachable: {type(error).__name__}") from None
+            raise PrometheusError(f"Prometheus unreachable: {_cause(error)}") from None
         if not isinstance(body, dict) or body.get("status") != "success":
             raise PrometheusError("Prometheus refused the query")
         data = body.get("data") or {}
         if not isinstance(data, dict):
             raise PrometheusError("Prometheus answered without data")
         return data
+
+
+def _cause(error: BaseException) -> str:
+    """Name the failure without its message: a URLError alone hides network from TLS."""
+    names = [type(error).__name__]
+    reason = getattr(error, "reason", None)
+    if isinstance(reason, BaseException):
+        names.append(type(reason).__name__)
+        error = reason
+    if isinstance(error, ssl.SSLError) and isinstance(error.reason, str):
+        names.append(error.reason)
+    return "/".join(names)
