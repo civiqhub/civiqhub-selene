@@ -14,7 +14,7 @@ from typing import Any, ClassVar
 
 import pytest
 
-from selene_bench.prometheus import PrometheusClient, PrometheusError, Sample
+from selene_bench.prometheus import PrometheusClient, PrometheusError, Sample, Series
 
 SECRET = "s3cret-password-never-shown"
 
@@ -123,3 +123,32 @@ def test_https_verifies_certificates() -> None:
     assert client._context is not None
     assert client._context.verify_mode.name == "CERT_REQUIRED"
     assert client._context.check_hostname
+
+
+def test_a_range_query(server: str) -> None:
+    Fake.answer = (
+        200,
+        {
+            "status": "success",
+            "data": {
+                "resultType": "matrix",
+                "result": [{"metric": {"state": "failed"}, "values": [[10.0, "1"], [70.0, "2"]]}],
+            },
+        },
+    )
+    series = PrometheusClient(server).query_range("up", start=10, end=70, step=60)
+    assert series == [Series({"state": "failed"}, ((10.0, 1.0), (70.0, 2.0)))]
+    url = urllib.parse.urlsplit(Fake.seen[0][0])
+    assert url.path == "/api/v1/query_range"
+    assert urllib.parse.parse_qs(url.query) == {
+        "query": ["up"],
+        "start": ["10.000"],
+        "end": ["70.000"],
+        "step": ["60"],
+    }
+
+
+def test_a_range_query_refuses_an_instant_answer(server: str) -> None:
+    Fake.answer = (200, vector(({}, "1")))
+    with pytest.raises(PrometheusError, match="unexpected result type"):
+        PrometheusClient(server).query_range("up", start=0, end=1, step=1)

@@ -3,7 +3,8 @@
 
 """A read-only client of the Prometheus HTTP API, standard library only.
 
-It sends instant queries (``GET /api/v1/query``) and nothing else. TLS is always verified,
+It sends instant queries (``GET /api/v1/query``) and range queries
+(``GET /api/v1/query_range``, for the graphs), and nothing else. TLS is always verified,
 with the CA bundle of the internal PKI when one is given. The password is read from its file
 at each request, so that a rotated Secret is used without a restart, and never logged.
 """
@@ -18,7 +19,7 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any
 
-__all__ = ["PrometheusClient", "PrometheusError", "Sample"]
+__all__ = ["PrometheusClient", "PrometheusError", "Sample", "Series"]
 
 
 class PrometheusError(RuntimeError):
@@ -31,6 +32,14 @@ class Sample:
 
     labels: dict[str, str]
     value: float
+
+
+@dataclass(frozen=True)
+class Series:
+    """One series of a range vector: its labels and its points ``(time, value)``."""
+
+    labels: dict[str, str]
+    points: tuple[tuple[float, float], ...]
 
 
 class PrometheusClient:
@@ -67,7 +76,46 @@ class PrometheusClient:
         parameters = {"query": expression}
         if at is not None:
             parameters["time"] = f"{at:.3f}"
-        url = f"{self.base_url}/api/v1/query?{urllib.parse.urlencode(parameters)}"
+        data = self._get("query", parameters)
+        kind, result = data.get("resultType"), data.get("result")
+        if kind == "scalar" and isinstance(result, list):
+            return [Sample({}, float(result[1]))]
+        if kind != "vector" or not isinstance(result, list):
+            raise PrometheusError(f"unexpected result type {kind!r}")
+        return [
+            Sample(
+                {str(k): str(v) for k, v in (item.get("metric") or {}).items()},
+                float(item["value"][1]),
+            )
+            for item in result
+        ]
+
+    def query_range(
+        self, expression: str, *, start: float, end: float, step: float
+    ) -> list[Series]:
+        """Return the range vector of ``expression`` from ``start`` to ``end``, every ``step``."""
+        data = self._get(
+            "query_range",
+            {
+                "query": expression,
+                "start": f"{start:.3f}",
+                "end": f"{end:.3f}",
+                "step": f"{step:g}",
+            },
+        )
+        kind, result = data.get("resultType"), data.get("result")
+        if kind != "matrix" or not isinstance(result, list):
+            raise PrometheusError(f"unexpected result type {kind!r}")
+        return [
+            Series(
+                {str(k): str(v) for k, v in (item.get("metric") or {}).items()},
+                tuple((float(t), float(v)) for t, v in item.get("values") or ()),
+            )
+            for item in result
+        ]
+
+    def _get(self, endpoint: str, parameters: dict[str, str]) -> dict[str, Any]:
+        url = f"{self.base_url}/api/v1/{endpoint}?{urllib.parse.urlencode(parameters)}"
         headers = {"Accept": "application/json"}
         authorization = self._authorization()
         if authorization:
@@ -86,15 +134,6 @@ class PrometheusClient:
         if not isinstance(body, dict) or body.get("status") != "success":
             raise PrometheusError("Prometheus refused the query")
         data = body.get("data") or {}
-        kind, result = data.get("resultType"), data.get("result")
-        if kind == "scalar" and isinstance(result, list):
-            return [Sample({}, float(result[1]))]
-        if kind != "vector" or not isinstance(result, list):
-            raise PrometheusError(f"unexpected result type {kind!r}")
-        return [
-            Sample(
-                {str(k): str(v) for k, v in (item.get("metric") or {}).items()},
-                float(item["value"][1]),
-            )
-            for item in result
-        ]
+        if not isinstance(data, dict):
+            raise PrometheusError("Prometheus answered without data")
+        return data
