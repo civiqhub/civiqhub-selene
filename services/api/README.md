@@ -350,6 +350,25 @@ template, method, status): no job, project, voter, key or token. Signals for ale
 | Certificate | `selene_tls_reload_failures_total` | any increase |
 | Versions | `selene_build_info{service_version,contract_version,engine_version,environment}` | dashboards |
 
+**Anatomy of the computations.** The computation process reports the progress of the
+engine (`civiqhub_selene.observe`) on a pipe of its own, never on its standard output;
+the server turns it into metrics whose labels also take closed values only: the model,
+the stage, the inner loop, a class of shape (`Q x L`, 16 values) and a class of size
+(cells, 5 values). The exact sizes of the running computation are gauge values, and
+return to 0 when it ends. selene-bench reads them.
+
+| Question | Metric |
+| --- | --- |
+| How long each stage takes | `selene_compute_stage_seconds{model,stage}`: `run`, `start`, `initialization`, `spectral_embedding`, `spectral_embedding_cached`, `spectral_clustering`, `finish` |
+| How long one iteration takes, by shape and size | `selene_compute_iteration_seconds{model,shape,size}` |
+| How many iterations a start needs, and whether it converges | `selene_compute_iterations_per_start{model,converged}`, `selene_compute_starts_total{model,converged}` |
+| Iterations per second | `rate(selene_compute_iterations_total{model}[5m])` |
+| Runs, by shape and size | `selene_compute_runs_total{model,shape,size}` |
+| Inner loops | `selene_compute_inner_loop_iterations{loop}`, `selene_compute_inner_loop_seconds{loop}`: `latent_normal_em`, `kmeans_lloyd` |
+| Where the running computation stands | `selene_compute_current_stage{stage}` (1 for the stage running), `selene_compute_current{quantity}`: `n_groups`, `n_blocks`, `n_voters`, `n_items`, `n_cells`, `n_votes`, `n_states`, `n_scales`, `n_starts`, `max_iterations`, `start`, `iteration`, `iterations_done`, `started_at_seconds` |
+| The Python function behind a stage, and its cost | `selene_compute_stage_info{model,stage,function,complexity}` |
+| Settings of the computation process | `selene_worker_timeout_seconds`, `selene_worker_cpu_limit_seconds`, `selene_worker_threads` |
+
 **Resources.** One server process at about 45 MiB resident (measured: 43 MiB) plus one computation process
 bounded by `SELENE_WORKER_MEMORY_BYTES`. Suggested start for nonprod: memory request
 512 MiB and limit 1536 MiB, CPU request 1 without limit (one numerical thread), to

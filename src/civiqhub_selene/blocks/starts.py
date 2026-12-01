@@ -34,12 +34,21 @@ from civiqhub_selene.blocks.data import VoteMatrix
 from civiqhub_selene.blocks.spectral import (
     ENCODINGS,
     Encoding,
+    _decomposition,
     n_singular_values,
     spectral_embedding,
 )
 from civiqhub_selene.errors import InvalidInputError, InvalidParameterError
+from civiqhub_selene.observe import stage
 
 __all__ = ["FixedStart", "Initialization", "RandomStart", "SpectralStart"]
+
+
+# The cost of the decomposition, done once per vote matrix and then read from a cache.
+_EMBEDDING_COST = {
+    "states": "O(M·P·S·min(M, P·S)): two thin SVDs, of M rows by P·S and of P rows by M·S",
+    "scores": "O(M·P·min(M, P)): one thin SVD, of M rows by P",
+}
 
 
 class Initialization(Protocol):
@@ -164,22 +173,36 @@ class SpectralStart:
         when there are fewer.
         """
         n_groups, n_blocks = shape
-        voter_values, item_values = n_singular_values(votes, self.encoding)
-        embedding = spectral_embedding(
-            votes,
-            n_voter_components=min(n_groups, voter_values),
-            n_item_components=min(n_blocks, item_values),
-            encoding=self.encoding,
-            regularization=self.regularization,
-        )
-        return embedding.labels(
-            n_groups,
-            n_blocks,
-            rng,
-            project=self.project,
-            leverage_threshold=self.leverage_threshold,
-            n_init=self.n_init,
-        )
+        hits = _decomposition.cache_info().hits
+        with stage(
+            "spectral_embedding",
+            f"{spectral_embedding.__module__}.spectral_embedding",
+            complexity=_EMBEDDING_COST[self.encoding],
+            facts={"encoding": self.encoding},
+        ) as facts:
+            voter_values, item_values = n_singular_values(votes, self.encoding)
+            embedding = spectral_embedding(
+                votes,
+                n_voter_components=min(n_groups, voter_values),
+                n_item_components=min(n_blocks, item_values),
+                encoding=self.encoding,
+                regularization=self.regularization,
+            )
+            facts["cached"] = _decomposition.cache_info().hits > hits
+        with stage(
+            "spectral_clustering",
+            f"{spectral_embedding.__module__}.SpectralEmbedding.labels",
+            complexity="O(n_init·T·(M·Q·d + P·L·d)), d ≤ Q on the voters and d ≤ L on the items",
+            facts={"n_init": self.n_init},
+        ):
+            return embedding.labels(
+                n_groups,
+                n_blocks,
+                rng,
+                project=self.project,
+                leverage_threshold=self.leverage_threshold,
+                n_init=self.n_init,
+            )
 
 
 @dataclass(frozen=True)

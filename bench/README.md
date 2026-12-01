@@ -13,12 +13,17 @@ It runs on `tools-mks`, behind Pomerium (group `selene-bench-access`), at
 
 ```
 Prometheus (Paris) <-- one poller, every 30 s --> snapshot --> /api/stream (SSE) --> browsers
-                       GET /api/v1/query only                --> /api/snapshot (JSON)
+                       GET /api/v1/query                     --> /api/snapshot (JSON)
+                       GET /api/v1/query_range (graphs)
 ```
 
 - `checks.py`: the queries (`QUERIES`) and the checks drawn from them, pure.
-- `prometheus.py`: an instant-query client, standard library only, TLS always verified, the
-  password read from its file at each request.
+- `anatomy.py`: the audit of the algorithm, pure: the instant queries (`ANATOMY_QUERIES`) and
+  the range queries of the graphs (`RANGES`) over the `selene_compute_*` metrics the service
+  draws from the progress of the engine (`services/api/README.md`, *Anatomy of the
+  computations*).
+- `prometheus.py`: an instant and range query client, standard library only, TLS always
+  verified, the password read from its file at each request.
 - `snapshot.py`: one refresh; `app.py`: Starlette, the poller, the stream, security headers.
 - `static/`: the page, built with `textContent` only, no external resource.
 
@@ -29,6 +34,22 @@ Prometheus (Paris) <-- one poller, every 30 s --> snapshot --> /api/stream (SSE)
 | SB-H1 to SB-H4 | Failed computations (1 h), memory, restarts (24 h), acceptance Job |
 | SB-P1, SB-P2 | Versions served, service and probe on the same digest |
 | SB-R1 | Digests across environments (promotion pending or not) |
+
+## The views
+
+One environment at a time: the switcher (dev, staging, and prod once it is configured) changes
+the whole page, and the address keeps the choice (`#env=cluster/namespace&view=...`).
+
+| View | What it shows |
+| --- | --- |
+| Overview | The checks above, the pipeline, the running images, the checks across environments |
+| Flow | Computations running and slots; accepted, waiting (refused busy: there is no queue), delivered and failed by reason, over 5 min, 1 h, 24 h; typical duration; graphs over 6 h |
+| Anatomy | The stage the running computation is in, its shape (Q, L), sizes, start and iteration; the median and p95 of each stage (initialization, spectral embedding and its cache, spectral k-means, EM iteration, finish, whole run), with the Python function and its expected cost; iterations per second |
+| Configurations | Iteration time by model, class of shape and class of size; starts, convergence and iterations per start; inner loops; limits of the worker and resources of its pod; the letters of the costs |
+
+A service whose image predates the progress pipe shows a note instead of an empty anatomy.
+When the range queries are not served (route `query_range` of Paris), the graphs say so and
+every other figure still shows.
 
 ## Configuration
 

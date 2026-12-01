@@ -23,6 +23,7 @@ from selene_api import logs
 from selene_api.app import Service, create_app
 from selene_api.config import Settings
 from selene_api.metrics import Metrics
+from selene_api.progress import ProgressMetrics
 from selene_api.runner import ProcessRunner
 from selene_api.security import CertificateReloader, TokenStore
 from selene_api.versions import BuildInfo, Versions
@@ -43,6 +44,7 @@ def build_service(settings: Settings, metrics: Metrics | None = None) -> Service
         cpu_seconds=settings.worker_cpu_seconds,
     )
     runner.on_stop = lambda reason: metrics.worker_stops.labels(reason).inc()
+    runner.progress = ProgressMetrics(metrics)
     certificates = None
     if settings.tls_cert_file is not None and settings.tls_key_file is not None:
         certificates = CertificateReloader(settings.tls_cert_file, settings.tls_key_file)

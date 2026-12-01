@@ -25,5 +25,6 @@ civiqhub_selene.errors
 civiqhub_selene.types
 civiqhub_selene.estimator
 civiqhub_selene.registry
+civiqhub_selene.observe
 civiqhub_selene.testing
 ```

@@ -11,8 +11,9 @@ follows on that block), and each cell takes one block. See
 
 import itertools
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, final
+from typing import Any, ClassVar, final
 
 import numpy as np
 
@@ -336,6 +337,16 @@ class MixedMembershipBlockModel(BlockModel[_MixedState, MixedCoclustering]):
     meaning = "a voter can follow different groups on different blocks"
     default_criterion = "held_out_likelihood"
     accepts_several_scales = True
+    complexity: ClassVar[Mapping[str, str]] = {
+        "initialization": (
+            "O(M·P·S·Q·L) for the counts of the arrangement, then one expectation step: "
+            "O(M·P·S·C), C = Q^L"
+        ),
+        "iteration": (
+            "O(M·P·S·C + P·S·C·L·Q), C = Q^L profiles: the exact expectation step (_expect)"
+        ),
+        "finish": "O(M·P·S·C)",
+    }
 
     voter_concentration: float = 1.2
     item_concentration: float = 1.0
