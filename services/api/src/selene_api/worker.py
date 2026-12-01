@@ -29,6 +29,11 @@ Before it reads anything, the process hardens itself (Linux):
 
 The engine message of an exception is never written: it may name an identifier of the
 input.
+
+When the server passes a progress pipe (``SELENE_WORKER_PROGRESS_FD``), the process
+writes on it the events of the engine (:mod:`civiqhub_selene.observe`), one JSON line
+each: stages, starts, iterations and inner loops, with sizes and durations, never a vote
+nor an identifier (:class:`selene_api.progress.ProgressWriter`).
 """
 
 import os
@@ -117,17 +122,27 @@ def _describe() -> dict[str, Any]:
 
 def _compute(document: dict[str, Any]) -> dict[str, Any]:
     from civiqhub_selene.errors import SeleneError
+    from civiqhub_selene.observe import observing
     from selene_api.adapters import adapter_for
+    from selene_api.progress import ProgressWriter
 
     adapter = adapter_for(document["kind"], document["schema_version"])
     if adapter is None:
         return {"outcome": "error", "code": "engine_error", "exception": "UnsupportedKind"}
+    writer = ProgressWriter.from_environment(os.environ)
     try:
-        result = adapter.compute(document["payload"])
+        if writer is None:
+            result = adapter.compute(document["payload"])
+        else:
+            with observing(writer):
+                result = adapter.compute(document["payload"])
     except SeleneError as error:
         return {"outcome": "error", "code": "engine_error", "exception": type(error).__name__}
     except MemoryError:
         return {"outcome": "error", "code": "memory_exceeded", "exception": "MemoryError"}
+    finally:
+        if writer is not None:
+            writer.close()
     return {"outcome": "result", "result": result, "peak_rss_bytes": _peak_rss_bytes()}
 
 

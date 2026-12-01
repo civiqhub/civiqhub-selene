@@ -19,6 +19,7 @@ model then only writes three hooks::
 import dataclasses
 import math
 from abc import abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, ClassVar, Generic, Self
 
@@ -28,6 +29,7 @@ from civiqhub_selene.blocks.responses import OrdinalProbit, ResponseModel
 from civiqhub_selene.blocks.starts import Initialization, RandomStart
 from civiqhub_selene.errors import EstimatorDefinitionError, InvalidParameterError
 from civiqhub_selene.estimator import Estimator, ValueT_co
+from civiqhub_selene.observe import Fact
 from civiqhub_selene.registry import Registry, default_registry
 from civiqhub_selene.types import Unavailable, UnavailableReason
 
@@ -252,3 +254,22 @@ class BlockModel(
     def with_shape(self, n_groups: int, n_blocks: int) -> Self:
         """Return the same model at another shape."""
         return dataclasses.replace(self, n_groups=n_groups, n_blocks=n_blocks)
+
+    def _facts(self, data: VoteMatrix) -> Mapping[str, Fact]:
+        """The shape of the model and the sizes of the vote matrix, for a watched run."""
+        n_voters, n_items = data.shape
+        cells = n_voters * n_items
+        return {
+            "membership": type(self).membership,
+            "n_groups": int(self.n_groups),
+            "n_blocks": int(self.n_blocks),
+            "n_voters": int(n_voters),
+            "n_items": int(n_items),
+            "n_cells": int(cells),
+            "n_votes": int(data.n_votes),
+            "vote_rate": data.n_votes / cells if cells else 0.0,
+            "n_states": int(data.n_levels) + 1,
+            "n_scales": int(data.item_scales.n_scales),
+            "response_model": type(self.response_model).__name__,
+            "initialization": type(self.initialization).__name__,
+        }

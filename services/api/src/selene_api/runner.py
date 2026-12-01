@@ -12,6 +12,11 @@ group (SIGTERM, then SIGKILL after a grace period) and waits for the process bef
 returns: when ``run`` returns or raises, no computation process of the task is left, so
 the slot can be given again. Nothing the process writes on its error stream is read:
 it may hold an identifier of the input.
+
+When a :class:`ProgressSink` is set (``progress``), the process also writes the events
+of the engine, one JSON line each, on a pipe of its own (``SELENE_WORKER_PROGRESS_FD``);
+the runner reads that pipe while the computation runs and hands each line to the sink.
+The standard output still carries the result alone.
 """
 
 import asyncio
@@ -24,7 +29,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-__all__ = ["ProcessRunner", "RunOutcome", "Runner", "worker_environment"]
+__all__ = ["ProcessRunner", "ProgressSink", "RunOutcome", "Runner", "worker_environment"]
 
 _THREAD_VARIABLES = (
     "OMP_NUM_THREADS",
@@ -36,6 +41,8 @@ _THREAD_VARIABLES = (
 )
 _INHERITED = ("PATH", "LANG", "LC_ALL", "TMPDIR", "PYTHONPATH", "HOME", "VIRTUAL_ENV")
 _READ_CHUNK = 1 << 16
+_MAX_PROGRESS_LINE = 4096
+_PROGRESS_DRAIN_SECONDS = 1.0
 
 
 @dataclass(frozen=True)
@@ -71,6 +78,22 @@ class Runner(Protocol):
 
     async def describe(self, *, timeout: float) -> dict[str, Any]:
         """Start a computation process once and return what it says of the engine."""
+        ...
+
+
+class ProgressSink(Protocol):
+    """What receives the progress of the computation processes, one process at a time."""
+
+    def begin(self, kind: str) -> None:
+        """A computation process of ``kind`` starts."""
+        ...
+
+    def line(self, raw: bytes) -> None:
+        """One line the process wrote on its progress pipe, without its end of line."""
+        ...
+
+    def end(self) -> None:
+        """The process has ended."""
         ...
 
 
@@ -117,22 +140,34 @@ class ProcessRunner:
             self.environment["SELENE_WORKER_CPU_SECONDS"] = str(cpu_seconds)
         # Called with timeout, result_too_large or cancelled when a process is stopped.
         self.on_stop: Callable[[str], None] | None = None
+        # Receives the progress of each computation, when set.
+        self.progress: ProgressSink | None = None
 
-    async def _start(self, *arguments: str) -> asyncio.subprocess.Process:
+    async def _start(
+        self, *arguments: str, progress_fd: int | None = None
+    ) -> asyncio.subprocess.Process:
+        environment = self.environment
+        passed: tuple[int, ...] = ()
+        if progress_fd is not None:
+            environment = {**environment, "SELENE_WORKER_PROGRESS_FD": str(progress_fd)}
+            passed = (progress_fd,)
         return await asyncio.create_subprocess_exec(
             *self.command,
             *arguments,
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
-            env=self.environment,
+            env=environment,
             start_new_session=True,
             close_fds=True,
+            pass_fds=passed,
         )
 
-    async def _started(self, *arguments: str) -> asyncio.subprocess.Process:
+    async def _started(
+        self, *arguments: str, progress_fd: int | None = None
+    ) -> asyncio.subprocess.Process:
         """Start a process; if cancelled meanwhile, stop it before letting the cancel through."""
-        starting = asyncio.ensure_future(self._start(*arguments))
+        starting = asyncio.ensure_future(self._start(*arguments, progress_fd=progress_fd))
         try:
             return await asyncio.shield(starting)
         except asyncio.CancelledError:
@@ -170,7 +205,21 @@ class ProcessRunner:
 
     async def run(self, task: Mapping[str, Any], *, timeout: float) -> RunOutcome:
         data = json.dumps(task, allow_nan=False).encode("utf-8")
-        process = await self._started()
+        sink = self.progress
+        if sink is None:
+            process = await self._started()
+            reading: asyncio.Future[None] | None = None
+        else:
+            read_end, write_end = os.pipe()
+            try:
+                process = await self._started(progress_fd=write_end)
+            except BaseException:
+                os.close(read_end)
+                raise
+            finally:
+                os.close(write_end)
+            sink.begin(str(task.get("kind", "")))
+            reading = asyncio.ensure_future(_read_progress(read_end, sink))
         try:
             output = await asyncio.wait_for(self._exchange(process, data), timeout)
         except TimeoutError:
@@ -184,6 +233,9 @@ class ProcessRunner:
             raise
         finally:
             await asyncio.shield(self._stop(process))
+            if reading is not None and sink is not None:
+                await asyncio.shield(_drained(reading))
+                sink.end()
         return self._outcome(process.returncode, output)
 
     def _stopped(self, reason: str) -> None:
@@ -223,6 +275,46 @@ class ProcessRunner:
         if not isinstance(answer, dict):
             raise RuntimeError("the computation process did not describe the engine")
         return answer
+
+
+async def _read_progress(descriptor: int, sink: ProgressSink) -> None:
+    """Hand each line of the progress pipe to ``sink`` until the process closes it.
+
+    A line longer than the limit is dropped up to its end; an exception of the sink is
+    swallowed: the progress never changes the outcome of a computation.
+    """
+    loop = asyncio.get_running_loop()
+    reader = asyncio.StreamReader(limit=_READ_CHUNK)
+    transport, _ = await loop.connect_read_pipe(
+        lambda: asyncio.StreamReaderProtocol(reader), os.fdopen(descriptor, "rb", buffering=0)
+    )
+    pending = b""
+    skipping = False
+    try:
+        while chunk := await reader.read(_READ_CHUNK):
+            pending += chunk
+            *lines, pending = pending.split(b"\n")
+            for line in lines:
+                if skipping:
+                    skipping = False
+                    continue
+                if line:
+                    with contextlib.suppress(Exception):
+                        sink.line(line)
+            if len(pending) > _MAX_PROGRESS_LINE:
+                pending, skipping = b"", True
+    finally:
+        transport.close()
+
+
+async def _drained(reading: "asyncio.Future[None]") -> None:
+    """Let the reader take the last lines of an ended process, then stop it."""
+    with contextlib.suppress(TimeoutError, asyncio.CancelledError, Exception):
+        await asyncio.wait_for(asyncio.shield(reading), _PROGRESS_DRAIN_SECONDS)
+    if not reading.done():
+        reading.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await reading
 
 
 class _TooLargeError(Exception):

@@ -8,8 +8,9 @@ co-cluster look alike. See :class:`LatentBlockModel` for the definition.
 """
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, final
+from typing import Any, ClassVar, final
 
 import numpy as np
 
@@ -216,6 +217,14 @@ class LatentBlockModel(BlockModel[_HardState, SingleCoclustering]):
     meaning = "each voter belongs to one group"
     default_criterion = "integrated_likelihood"
     accepts_several_scales = True
+    complexity: ClassVar[Mapping[str, str]] = {
+        "initialization": "O(M + P) for a random arrangement, plus the stages of the start object",
+        "iteration": (
+            "O(M·P·S·Q·L): counts of the co-clusters (count_states_by_scale), "
+            "then O(M·P·S·(Q + L)) for the scores of the voters and of the items"
+        ),
+        "finish": "O(M·P·S·Q·L)",
+    }
 
     def _start(self, votes: VoteMatrix, rng: np.random.Generator) -> _HardState:
         shape = (self.n_groups, self.n_blocks)

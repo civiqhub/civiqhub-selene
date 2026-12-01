@@ -10,9 +10,9 @@
 </head>
 <body>
 <header class="top">
-  <div>
+  <div class="title">
     <h1>SELENE bench</h1>
-    <p class="sub">Live audit of the deployed SELENE services: contract, references, health and pipeline.</p>
+    <p class="sub">Live audit of the SELENE workers: health, flow of computations and anatomy of the algorithm.</p>
   </div>
   <div class="meta">
     <span id="overall" class="pill unknown">connecting</span>
@@ -20,11 +20,19 @@
     <span id="link" class="muted">stream: connecting</span>
   </div>
 </header>
+<nav class="bar" aria-label="Environment and view">
+  <div id="environments" class="segmented" role="tablist" aria-label="Environment"></div>
+  <div id="tabs" class="tabs" role="tablist" aria-label="View">
+    <button type="button" role="tab" data-tab="overview">Overview</button>
+    <button type="button" role="tab" data-tab="flow">Flow</button>
+    <button type="button" role="tab" data-tab="anatomy">Anatomy</button>
+    <button type="button" role="tab" data-tab="configurations">Configurations</button>
+  </div>
+</nav>
 <main>
   <section id="warning" class="banner" hidden></section>
-  <section id="cross" class="cross"></section>
-  <section id="environments" class="grid"></section>
+  <section id="view" aria-live="polite"></section>
 </main>
-<footer class="muted">Read only. Every figure comes from the central Prometheus; no job, input or result is shown.</footer>
+<footer class="muted">Read only. Every figure comes from the central Prometheus: no job, input, result or identity is shown.</footer>
 </body>
 </html>

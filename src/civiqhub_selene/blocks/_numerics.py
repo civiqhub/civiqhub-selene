@@ -7,6 +7,7 @@ No function of this module draws a random number.
 """
 
 import math
+import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TypeVar
@@ -15,6 +16,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from civiqhub_selene.blocks._arrays import BoolArray, FloatArray, IntArray
+from civiqhub_selene.observe import Event, emit, is_observed
 
 __all__ = [
     "History",
@@ -339,6 +341,9 @@ def iterate(
     value: Callable[[StateT], float],
     tolerance: float,
     max_iterations: int,
+    loop: str | None = None,
+    function: str = "",
+    complexity: str | None = None,
 ) -> tuple[StateT, History]:
     """Repeat ``step`` until it stops making progress. The only convergence loop of the package.
 
@@ -346,9 +351,14 @@ def iterate(
     as ``gap(old state, new state) < tolerance``; otherwise after ``max_iterations``
     steps, not converged.
 
+    A named inner loop (``loop``) sends one ``loop_ended`` event to the observer
+    installed, if any, with the function that runs it, the cost of one step
+    (``complexity``), its duration and its number of iterations.
+
     Returns:
         The last state and the history of the loop.
     """
+    began = time.perf_counter() if loop is not None and is_observed() else None
     objectives: list[float] = []
     converged = False
     for _ in range(max_iterations):
@@ -359,6 +369,21 @@ def iterate(
         if progress < tolerance:
             converged = True
             break
+    if began is not None and loop is not None:
+        emit(
+            Event(
+                "loop_ended",
+                loop,
+                function,
+                complexity,
+                elapsed_seconds=time.perf_counter() - began,
+                facts={
+                    "n_iterations": len(objectives),
+                    "max_iterations": max_iterations,
+                    "converged": converged,
+                },
+            )
+        )
     return state, History(tuple(objectives), converged)
 
 
@@ -494,6 +519,9 @@ def fit_latent_normal_by_scale(
         value=lambda _state: 0.0,
         tolerance=tolerance,
         max_iterations=max_iterations,
+        loop="latent_normal_em",
+        function=f"{__name__}.fit_latent_normal_by_scale",
+        complexity="O(Q·L·G·K) per iteration",
     )
     return fitted_mean, fitted_spread
 

@@ -513,6 +513,9 @@ def _lloyd(points: FloatArray, centroids: FloatArray) -> tuple[FloatArray, IntAr
         value=lambda state: 0.0,
         tolerance=0.5,
         max_iterations=_MAX_KMEANS_ITERATIONS,
+        loop="kmeans_lloyd",
+        function=f"{__name__}._lloyd",
+        complexity="O(n·k·d) per iteration",
     )
     inertia = float(_squared_distances(points, fitted)[np.arange(points.shape[0]), labels].sum())
     return fitted, labels, inertia

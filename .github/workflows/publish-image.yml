@@ -192,23 +192,20 @@ jobs:
           with open(output, "a", encoding="utf-8") as out:
               out.write(f"digest={digest}\n")
           PYTHON
-      # A package first pushed from a public repository may be public. The bench image must
-      # never be: the first run pushes an empty placeholder (no layer, no code) and stops until
-      # an owner has made the package private; every run checks it before pushing the image.
-      # The check asks the registry itself, not the packages REST API (which answers 404 to
-      # the workflow token): authenticated, does the package exist? Anonymous, is it refused?
+      # A package first pushed from a public repository is public. The bench image must never
+      # be: the first run pushes an empty placeholder (no layer, no code) and stops until an
+      # owner has made the package private; every run checks it before pushing the image.
       - name: Check that the package is private
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          exists() {
-            skopeo list-tags "docker://$BENCH_IMAGE" > /dev/null 2> list-tags.err && return 0
-            if grep -qiE 'name unknown|not found|manifest unknown|denied|unauthorized' list-tags.err; then return 1; fi
-            echo "::error::cannot tell whether $BENCH_IMAGE exists: $(head -c 300 list-tags.err)"
-            exit 1
+          visibility() {
+            gh api "orgs/civiqhub/packages/container/civiqhub-selene-bench" --jq .visibility 2>/dev/null || echo missing
           }
-          if ! exists; then
+          state="$(visibility)"
+          if [ "$state" = "missing" ]; then
             python3 - placeholder <<'PYTHON'
           import hashlib, json, pathlib, sys
           root = pathlib.Path(sys.argv[1])
@@ -234,18 +231,12 @@ jobs:
                "annotations": {"org.opencontainers.image.ref.name": "placeholder"}}]}))
           PYTHON
             skopeo copy --retry-times 3 oci:placeholder:placeholder "docker://$BENCH_IMAGE:placeholder"
-            echo "::error::$BENCH_IMAGE did not exist: an empty placeholder was pushed. An owner must make the package private (Package settings, Change visibility), then re-run this job. No image was pushed."
+            state="$(visibility)"
+          fi
+          if [ "$state" != "private" ]; then
+            echo "::error::ghcr.io/civiqhub/civiqhub-selene-bench is '$state', not private: an owner must make it private (Package settings, Change visibility), then re-run this job. No image was pushed."
             exit 1
           fi
-          if skopeo list-tags --no-creds "docker://$BENCH_IMAGE" > /dev/null 2> anonymous.err; then
-            echo "::error::$BENCH_IMAGE is readable without credentials (public): an owner must make it private (Package settings, Change visibility), then re-run this job. No image was pushed."
-            exit 1
-          fi
-          if ! grep -qiE 'unauthorized|denied|authentication required|forbidden' anonymous.err; then
-            echo "::error::cannot tell whether $BENCH_IMAGE is private: $(head -c 300 anonymous.err)"
-            exit 1
-          fi
-          echo "$BENCH_IMAGE exists and refuses anonymous reads: private."
       - id: push
         name: Push the OCI archive by digest, without rebuilding it
         env:
@@ -290,7 +281,6 @@ jobs:
       - name: Summary
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
-          IDENTITY: https://github.com/${{ github.workflow_ref }}
         run: |
           {
             echo "### selene-bench image"
@@ -300,7 +290,6 @@ jobs:
             echo "| Image (private package) | \`$BENCH_IMAGE@$DIGEST\` |"
             echo "| Readable tag (never a pin) | \`sha-$COMMIT\` |"
             echo "| Commit | \`$COMMIT\` |"
-            echo "| Signing identity (cosign) | \`$IDENTITY\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # The event of a published candidate, sent only after every step above succeeded. The

@@ -15,9 +15,10 @@ import pytest
 import uvicorn
 
 from benchdata import DEV, NOW, STAGING, healthy, merge
+from selene_bench.anatomy import ANATOMY_QUERIES, RANGES
 from selene_bench.app import SECURITY_HEADERS, STATIC, Hub, create_app
 from selene_bench.checks import QUERIES
-from selene_bench.prometheus import PrometheusError, Sample
+from selene_bench.prometheus import PrometheusError, Sample, Series
 from selene_bench.snapshot import Auditor
 
 
@@ -26,13 +27,23 @@ class FakeClient:
         self.results = results
         self.fail = fail
         self.calls: list[str] = []
+        self.ranges: dict[str, list[Series]] | None = None
 
     def query(self, expression: str, *, at: float | None = None) -> list[Sample]:
         self.calls.append(expression)
         if self.fail:
             raise PrometheusError("Prometheus unreachable: URLError")
-        name = next(k for k, v in QUERIES.items() if v == expression)
+        name = next(k for k, v in {**ANATOMY_QUERIES, **QUERIES}.items() if v == expression)
         return self.results.get(name, [])
+
+    def query_range(
+        self, expression: str, *, start: float, end: float, step: float
+    ) -> list[Series]:
+        self.calls.append(expression)
+        if self.fail or self.ranges is None:
+            raise PrometheusError("Prometheus answered 404")
+        name = next(k for k, v in RANGES.items() if v == expression)
+        return self.ranges.get(name, [])
 
 
 def auditor(fail: bool = False) -> tuple[Auditor, FakeClient]:
@@ -43,7 +54,7 @@ def auditor(fail: bool = False) -> tuple[Auditor, FakeClient]:
 def test_the_auditor_sends_each_query_once() -> None:
     audit, client = auditor()
     report = audit.run()
-    assert len(client.calls) == len(QUERIES)
+    assert len(client.calls) == len(QUERIES) + len(ANATOMY_QUERIES) + len(RANGES)
     assert report["status"] == "pass"
     assert report["prometheus"] == "up"
     assert [e["name"] for e in report["environments"]] == ["dev", "staging"]
@@ -155,7 +166,8 @@ def test_the_stream_sends_the_snapshot() -> None:
 
 @pytest.mark.parametrize("name", ["index.html", "app.js", "style.css"])
 def test_the_ui_loads_nothing_from_elsewhere(name: str) -> None:
-    text = (STATIC / name).read_text(encoding="utf-8")
+    # The namespace of SVG elements is a name, not a resource: nothing is fetched from it.
+    text = (STATIC / name).read_text(encoding="utf-8").replace('"http://www.w3.org/2000/svg"', "")
     assert "http://" not in text
     assert "https://" not in text
     assert "innerHTML" not in text
