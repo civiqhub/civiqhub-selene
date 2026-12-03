@@ -9,7 +9,7 @@ engine's: nothing here decides a threshold.
 """
 
 import os
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
@@ -125,12 +125,18 @@ class ServerConfig:
         transport: ``stdio`` or ``http``.
         host: Address the HTTP transport listens on; loopback by default.
         port: Port of the HTTP transport.
+        allowed_hosts: Public ``Host`` values accepted besides loopback, for a server
+            behind a reverse proxy (``SELENE_MCP_ALLOWED_HOSTS``, comma separated).
+        token: Bearer token every HTTP request must carry, except ``/healthz``
+            (``SELENE_MCP_TOKEN``); ``None`` leaves the server open.
     """
 
     data_dir: Path | None = None
     transport: str = "stdio"
     host: str = "127.0.0.1"
     port: int = 8765
+    allowed_hosts: tuple[str, ...] = ()
+    token: str | None = field(default=None, repr=False)
 
     @classmethod
     def from_env(cls, environ: dict[str, str] | None = None) -> "ServerConfig":
@@ -147,4 +153,10 @@ class ServerConfig:
             transport=transport,
             host=env.get("SELENE_MCP_HOST", "127.0.0.1"),
             port=int(port),
+            allowed_hosts=tuple(
+                host.strip()
+                for host in env.get("SELENE_MCP_ALLOWED_HOSTS", "").split(",")
+                if host.strip()
+            ),
+            token=env.get("SELENE_MCP_TOKEN") or None,
         )
