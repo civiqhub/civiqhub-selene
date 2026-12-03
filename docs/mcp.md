@@ -4,7 +4,7 @@
 
 This page is versioned with the server: every change of the server, a tool, a setting, a variable or a default, updates it in the same pull request, and a test of `services/mcp/tests` fails when a tool, a setting or a `SELENE_MCP_*` variable of the code is missing here.
 
-Status: development, `0.1.0.dev0`. No image, package or registry entry is published yet; the server runs from a checkout.
+Status: development, `0.1.0.dev0`. The container image is built and tested by every pull request, and published only from `main`; no digest is published yet. Until then, the server runs from a checkout.
 
 ## What it guarantees
 
@@ -148,14 +148,32 @@ Once connected, an agent can start with `describe_pipeline`, then `list_datasets
 
 ## Container
 
-An image `ghcr.io/civiqhub/selene-mcp` is planned: built from the wheels of one commit, run as a non-root user on a read-only file system, published by digest, signed and attested. Until it is published, the server runs from a checkout as above. When it is, this section will give its digest and the command to run it, with the data mounted read only:
+The image `ghcr.io/civiqhub/selene-mcp` is built from the wheels of one commit and the runtime locked with its hashes in `services/mcp/requirements.lock`, on the same pinned Python base as the service. It runs as the non-root user 10001 on a read-only file system, holds no secret and no data but the bundled synthetic example, and starts the HTTP transport on port 8765 (`SELENE_MCP_TRANSPORT=http`, `SELENE_MCP_HOST=0.0.0.0`). Every pull request builds it, runs it as a deployment behind a proxy would (token, public host, mounted data, every capability dropped) and scans it. A push on `main` publishes the tested archive by digest, signed with cosign and attested (provenance and SBOM); the image is never rebuilt for the publication.
+
+No digest is published yet. Once one is, pin it, never a tag, and verify it before running it:
 
 ```bash
-docker run --rm -p 127.0.0.1:8765:8765 \
-  -e SELENE_MCP_TRANSPORT=http -e SELENE_MCP_HOST=0.0.0.0 \
-  -e SELENE_MCP_TOKEN -e SELENE_MCP_DATA_DIR=/data \
-  -v "$PWD/datasets:/data:ro" --read-only \
+cosign verify ghcr.io/civiqhub/selene-mcp@sha256:<digest> \
+  --certificate-identity-regexp '^https://github.com/civiqhub/civiqhub-selene/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+docker run --rm -p 127.0.0.1:8765:8765 --read-only --cap-drop ALL \
+  -e SELENE_MCP_TOKEN -e SELENE_MCP_DATA_DIR=/data -v "$PWD/datasets:/data:ro" \
   ghcr.io/civiqhub/selene-mcp@sha256:<digest>
+```
+
+To build and test the image of a checkout, with Docker and its containerd image store:
+
+```bash
+pip install build
+services/mcp/image/build.sh selene-mcp:candidate     # dist/mcp/selene-mcp.oci.tar
+services/mcp/image/smoke.sh selene-mcp:candidate
+```
+
+To update the locked runtime, edit `services/mcp/requirements.in` with `services/mcp/pyproject.toml`, then:
+
+```bash
+uv pip compile services/mcp/requirements.in --generate-hashes --python-version 3.13 \
+  --python-platform x86_64-manylinux_2_28 --output-file services/mcp/requirements.lock
 ```
 
 ## Tests

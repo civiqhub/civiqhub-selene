@@ -15,7 +15,7 @@ The configuration, the exposure behind a proxy, the data format and how to conne
 agent are documented in [the MCP page of the documentation](../../docs/mcp.md), versioned
 with the server: a change of the server updates that page in the same pull request.
 
-Status: development (`0.1.0.dev0`). No image or registry entry is published yet.
+Status: development (`0.1.0.dev0`). No digest of the image is published yet.
 
 ## Tools
 
@@ -76,7 +76,7 @@ Behind a reverse proxy (the server listens on `0.0.0.0` in a container):
 - `SELENE_MCP_TOKEN`: at least 16 characters. Every request except `GET /healthz` must then
   carry `Authorization: Bearer <token>`, or gets 401. The token is never logged.
 
-A container image is planned (SAI-3); until it is published, run it from a checkout.
+The container image (`services/mcp/Dockerfile`, `image/build.sh`, `image/smoke.sh`) is built and tested by CI and published from `main` to `ghcr.io/civiqhub/selene-mcp`, by digest, signed. No digest is published yet: run it from a checkout until then.
 
 ## Tests
 

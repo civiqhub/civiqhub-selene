@@ -280,6 +280,58 @@ jobs:
             dist/bench/selene-bench.cdx.json
           retention-days: 7
 
+  # selene-mcp (services/mcp, SAI-3): its image, built once from the wheels of this commit,
+  # smoke tested as a deployment behind a proxy runs it, scanned, and uploaded for
+  # publish-image.yml to push as is, by digest.
+  mcp-image:
+    name: MCP server image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Use the containerd image store, where a built image is its index digest
+        run: |
+          sudo python3 - <<'PYTHON'
+          import json, pathlib
+          path = pathlib.Path("/etc/docker/daemon.json")
+          config = json.loads(path.read_text()) if path.exists() else {}
+          config.setdefault("features", {})["containerd-snapshotter"] = True
+          path.write_text(json.dumps(config, indent=2))
+          PYTHON
+          sudo systemctl restart docker
+      - run: python -m pip install --upgrade pip build
+      - name: Build the image from the wheels of this commit
+        run: services/mcp/image/build.sh selene-mcp:candidate
+      - name: Smoke test the image
+        run: services/mcp/image/smoke.sh selene-mcp:candidate
+      - name: Scan the image (HIGH and CRITICAL with a fix fail, except reviewed exceptions)
+        run: |
+          docker run --rm --volume "$PWD:/work:ro" "$TRIVY" image --quiet \
+            --input /work/dist/mcp/selene-mcp.oci.tar --scanners vuln \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --ignorefile /work/services/api/image/trivyignore.yaml --format table
+        env:
+          TRIVY: ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+      - name: Write the software bill of materials
+        run: |
+          docker run --rm --volume "$PWD:/work" "$TRIVY" image --quiet \
+            --input /work/dist/mcp/selene-mcp.oci.tar --format cyclonedx \
+            --output /work/dist/mcp/selene-mcp.cdx.json
+        env:
+          TRIVY: ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: selene-mcp-image
+          path: |
+            dist/mcp/selene-mcp.oci.tar
+            dist/mcp/image-metadata.json
+            dist/mcp/selene-mcp.cdx.json
+          retention-days: 7
+
   # The core and the ordinal family must live without NumPy.
   test-core:
     name: test without extras
