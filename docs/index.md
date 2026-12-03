@@ -98,6 +98,7 @@ Accueil <self>
 Premiers pas <getting-started>
 Le triangle des verdicts <verdicts/index>
 Service de calcul <service>
+Serveur MCP <mcp>
 ```
 
 ```{toctree}
