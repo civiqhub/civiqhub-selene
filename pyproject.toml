@@ -112,7 +112,7 @@ markers = [
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-src = ["src", "services/api/src", "services/api/contract", "services/api/tests", "services/api/image_tests", "tests", "bench/src", "bench/tests"]
+src = ["src", "services/api/src", "services/api/contract", "services/api/tests", "services/api/image_tests", "services/mcp/src", "services/mcp/tests", "tests", "bench/src", "bench/tests"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "N", "PT", "RUF"]
@@ -126,6 +126,8 @@ files = [
   "services/api/contract",
   "services/api/tests",
   "services/api/image_tests",
+  "services/mcp/src",
+  "services/mcp/tests",
   "tests",
   "bench/src",
   "bench/tests",
@@ -139,6 +141,8 @@ mypy_path = [
   "services/api/contract",
   "services/api/tests",
   "services/api/image_tests",
+  "services/mcp/src",
+  "services/mcp/tests",
   "bench/src",
   "bench/tests",
 ]
