@@ -2,7 +2,7 @@
 
 Checked against the code of `develop` at commit `c29d115`.
 
-The SELENE service, under `services/api` in the repository, runs computations of the engine for one trusted backend, inside a private network. This page says, with the symbols and the equations of the [mathematical model](model/index.md), how the service turns a submission of the kind `coclustering.single` into a computation of the engine, and the result of the engine into the result of the contract. The contract itself is `services/api/openapi.yaml`, and its operation is described in the [README of the service](https://github.com/civiqhub/civiqhub-selene/blob/develop/services/api/README.md), which this page does not repeat. Everything here uses synthetic data only.
+The SELENE service, under `services/api` in the repository, runs computations of the engine for one trusted backend, inside a private network. This page says, with the symbols and the equations of the [mathematical model](model/index.md), how the service turns a submission of the kind `coclustering.single` into a computation of the engine, and the result of the engine into the result of the contract; the kind `regime.histogram` has [its own section](#the-kind-regimehistogram). The contract itself is `services/api/openapi.yaml`, and its operation is described in the [README of the service](https://github.com/civiqhub/civiqhub-selene/blob/develop/services/api/README.md), which this page does not repeat. Everything here uses synthetic data only.
 
 ## What the service computes
 
@@ -112,6 +112,14 @@ Both results also carry `schema`, `available` and the `provenance` of the engine
 | `unsupported_input` | The estimator does not read items on several scales and the matrix has several; {py:class}`~civiqhub_selene.blocks.LatentBlockModel` reads them, so a submission of schema 1 or 2 does not get this reason from it |
 
 **No uncertainty.** The result carries no interval and no standard error: the method defines none ([Reading the results: uncertainty](model/reading-results.md#uncertainty)).
+
+## The kind `regime.histogram`
+
+A job of the kind `regime.histogram` (since contract 1.3.0) is one estimation of {py:class}`~civiqhub_selene.ordinal.VerdictTriangle` on the histograms of votes of the items of one project ([The ordinal family: the triangle of verdicts](model/ordinal.md#the-triangle-of-verdicts)). The submission holds no voter and no individual vote: for each item at one revision, its counts $N_k$ at the five scores from -2 to +2.
+
+- **The data.** Each item becomes one {py:class}`~civiqhub_selene.ordinal.VoteCounts` named `<id>/<revision>`, and the items, in the order of the submission, one {py:class}`~civiqhub_selene.ordinal.Histograms`. The character `/` is not one of an opaque identifier, so the names are unique when the identifiers are. A snapshot without items is the explained absence `no_votes`.
+- **The settings.** `debate_threshold` and `neutral_band` are $\tau_{\mathrm{v}}$ and $\delta_{\mathrm{v}}$ of {py:class}`~civiqhub_selene.ordinal.VerdictRule`; `certainty`, `min_votes`, `draws` and `kept_samples` are those of {py:class}`~civiqhub_selene.ordinal.VerdictTriangle`. Their defaults are the engine defaults.
+- **The result.** `selene.regime.histogram.result/1` gives, for each item, its votes, its place $(w_{\mathrm{r}}, w_{\mathrm{d}}, w_{\mathrm{a}})$ (the exact fractions of the engine written as numbers), its verdict, its certainty, the share of the posterior draws per verdict, its call and the first posterior positions, then the number of items per call. The draws of an item are seeded by the seed and its name: they depend neither on the other items nor on their order.
 
 ## Reproducibility and identity
 

@@ -17,7 +17,7 @@
 openapi: 3.1.1
 info:
   title: SELENE service API
-  version: 1.2.0
+  version: 1.3.0
   summary: Internal HTTP contract of the SELENE computation service.
   description: |
     The SELENE service runs computations of the open-source engine `civiqhub-selene` on a
@@ -330,6 +330,7 @@ components:
       oneOf:
         - $ref: "#/components/schemas/CoclusteringSingleV1Submission"
         - $ref: "#/components/schemas/CoclusteringSingleV2Submission"
+        - $ref: "#/components/schemas/RegimeHistogramV1Submission"
     Job:
       description: A computation and its temporary outcome.
       type: object
@@ -397,6 +398,7 @@ components:
             - $ref: "#/components/schemas/CoclusteringSingleV1Result"
             - type: "null"
             - $ref: "#/components/schemas/CoclusteringSingleV2Result"
+            - $ref: "#/components/schemas/RegimeHistogramV1Result"
         error:
           description: Why the job failed, when `state` is `failed`; null otherwise.
           oneOf:
@@ -1368,3 +1370,262 @@ components:
         computation:
           description: The engine fingerprint of the computation.
           type: string
+    # Kind regime.histogram, payload schema 1 (since 1.3.0) -------------------------------
+    RegimeHistogramV1Submission:
+      description: |
+        A submission of the kind `regime.histogram`, payload schema 1, since contract
+        1.3.0: the votes of each item counted per score, and the settings of the
+        triangle of verdicts.
+      type: object
+      additionalProperties: false
+      required: [kind, schema_version, submission_key, payload]
+      properties:
+        kind:
+          type: string
+          const: regime.histogram
+        schema_version:
+          type: integer
+          const: 1
+        submission_key:
+          $ref: "#/components/schemas/SubmissionKey"
+        caller_reference:
+          $ref: "#/components/schemas/CallerReference"
+        payload:
+          $ref: "#/components/schemas/RegimeHistogramV1Input"
+    RegimeHistogramV1Input:
+      description: |
+        The histograms of votes of the items of one project, each at one revision: for
+        each item, how many votes each score of the product scale received, from -2 to
+        +2. No voter and no individual vote: only counts. The engine
+        (`VerdictTriangle`) places each item between reject, debate and adopt, reads
+        its verdict and says how sure that verdict is. The server refuses with
+        `invalid_request` two items with the same identifier, an item whose counts add
+        up to more than 9007199254740991 votes, and `kept_samples` above `draws`. A
+        snapshot without items is an explained absence (`no_votes`), not an error.
+      type: object
+      additionalProperties: false
+      required: [scope, items, seed]
+      properties:
+        scope:
+          type: object
+          additionalProperties: false
+          required: [project]
+          properties:
+            project:
+              $ref: "#/components/schemas/OpaqueId"
+        items:
+          description: |
+            The items, each at the exact revision whose votes are counted. Identifiers
+            are unique. The result keeps this order.
+          type: array
+          maxItems: 5000
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, revision, counts]
+            properties:
+              id:
+                $ref: "#/components/schemas/OpaqueId"
+              revision:
+                $ref: "#/components/schemas/OpaqueId"
+              counts:
+                description: The votes at the scores -2, -1, 0, +1 and +2, in this order.
+                type: array
+                minItems: 5
+                maxItems: 5
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+        parameters:
+          $ref: "#/components/schemas/RegimeHistogramV1Parameters"
+        seed:
+          description: |
+            Seed of the posterior draws; the draws of an item depend on the seed and on
+            its identifier and revision, not on the other items. The same histograms,
+            parameters and seed give the same result.
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+    RegimeHistogramV1Parameters:
+      description: |
+        Settings of the triangle of verdicts. A missing setting takes the default
+        written here, which the contract tests keep equal to the engine default; the
+        effective value enters the content fingerprint and the provenance of the result.
+      type: object
+      additionalProperties: false
+      properties:
+        debate_threshold:
+          description: The debate weight from which an item is debated.
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.4
+        neutral_band:
+          description: Half-width of the band of polarity (adopt - reject) read as indifference.
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.15
+        certainty:
+          description: The share of posterior draws that agree with the verdict from which the verdict is called rather than uncertain.
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.8
+        min_votes:
+          description: The number of votes below which an item is waiting.
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          default: 0
+        draws:
+          description: The number of posterior positions behind the certainty of each item.
+          type: integer
+          minimum: 1
+          maximum: 2000
+          default: 400
+        kept_samples:
+          description: How many of the posterior positions each item returns; at most `draws`.
+          type: integer
+          minimum: 0
+          maximum: 200
+          default: 48
+    RegimeHistogramV1Result:
+      description: |
+        The verdicts of the items, mapped from the engine result. It holds counts and
+        their reading only, no individual vote.
+      type: object
+      required: [schema, available, provenance]
+      properties:
+        schema:
+          type: string
+          const: selene.regime.histogram.result/1
+        available:
+          description: Whether the engine found a value; false is an explained absence, not an error.
+          type: boolean
+        unavailable:
+          description: Present when `available` is false.
+          type: object
+          required: [reason, detail]
+          properties:
+            reason:
+              type: string
+              enum: [no_votes, not_enough_data, unsupported_input]
+            detail:
+              description: One English sentence with the numbers at stake, from the engine.
+              type: string
+        provenance:
+          $ref: "#/components/schemas/EngineProvenance"
+        value:
+          $ref: "#/components/schemas/VerdictsValue"
+    VerdictWeights:
+      description: Three weights that sum to one, the place of an item in the triangle.
+      type: object
+      required: [reject, debate, adopt]
+      properties:
+        reject:
+          type: number
+          minimum: 0
+          maximum: 1
+        debate:
+          type: number
+          minimum: 0
+          maximum: 1
+        adopt:
+          type: number
+          minimum: 0
+          maximum: 1
+    Verdict:
+      description: A verdict read from the weights of an item.
+      type: string
+      enum: [debate, adopt, reject, indifferent]
+    VerdictsValue:
+      description: The verdict of each item, in the order of the submission, and the number of items per call.
+      type: object
+      required: [items, summary]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - revision
+              - votes
+              - weights
+              - verdict
+              - certainty
+              - probabilities
+              - call
+              - samples
+            properties:
+              id:
+                $ref: "#/components/schemas/OpaqueId"
+              revision:
+                $ref: "#/components/schemas/OpaqueId"
+              votes:
+                description: The number of votes of the item.
+                type: integer
+                minimum: 0
+              weights:
+                description: The place of the item, the exact weights of the engine as numbers; null without a vote.
+                oneOf:
+                  - $ref: "#/components/schemas/VerdictWeights"
+                  - type: "null"
+              verdict:
+                description: The verdict of the place under the rule; null without a vote.
+                oneOf:
+                  - $ref: "#/components/schemas/Verdict"
+                  - type: "null"
+              certainty:
+                description: The share of the posterior draws that give the verdict of the place; 0 without a vote.
+                type: number
+                minimum: 0
+                maximum: 1
+              probabilities:
+                description: The share of the posterior draws per verdict; all 0 without a vote.
+                type: object
+                required: [debate, adopt, reject, indifferent]
+                properties:
+                  debate:
+                    type: number
+                  adopt:
+                    type: number
+                  reject:
+                    type: number
+                  indifferent:
+                    type: number
+              call:
+                description: |
+                  What to show: the verdict when its certainty reaches `certainty`,
+                  `uncertain` when it does not, `waiting` when the item has fewer votes
+                  than `min_votes` or none.
+                type: string
+                enum: [debate, adopt, reject, indifferent, uncertain, waiting]
+              samples:
+                description: The first `kept_samples` posterior positions, `[reject, debate, adopt]` rounded to three decimals; empty without a vote.
+                type: array
+                items:
+                  type: array
+                  minItems: 3
+                  maxItems: 3
+                  items:
+                    type: number
+        summary:
+          description: The number of items per call.
+          type: object
+          required: [debate, adopt, reject, indifferent, uncertain, waiting]
+          properties:
+            debate:
+              type: integer
+            adopt:
+              type: integer
+            reject:
+              type: integer
+            indifferent:
+              type: integer
+            uncertain:
+              type: integer
+            waiting:
+              type: integer

@@ -23,6 +23,9 @@ INVALID = sorted(
     path.stem
     for path in (make_fixtures.FIXTURES / "coclustering-single-1" / "invalid").glob("*.json")
 )
+INVALID_REGIME = sorted(
+    path.stem for path in (make_fixtures.FIXTURES / "regime-histogram-1" / "invalid").glob("*.json")
+)
 
 
 def test_the_fixtures_are_up_to_date() -> None:
@@ -94,6 +97,8 @@ def test_each_negative_case_says_whether_the_schema_refuses_it(
     [
         ("job-running", "Job"),
         ("job-succeeded", "Job"),
+        ("job-succeeded-scales", "Job"),
+        ("job-succeeded-regime", "Job"),
         ("job-failed-timeout", "Job"),
         ("error-busy", "ErrorResponse"),
         ("error-conflict", "ErrorResponse"),
@@ -106,6 +111,46 @@ def test_the_examples_follow_the_contract(
     schema_validator: Validator, read_fixture: Reader, name: str, schema: str
 ) -> None:
     schema_validator(schema).validate(read_fixture(f"examples/{name}.json"))
+
+
+@pytest.mark.parametrize("name", ["reference", "no-items"])
+def test_the_histograms_follow_the_contract(
+    schema_validator: Validator, read_fixture: Reader, name: str
+) -> None:
+    submission = read_fixture(f"regime-histogram-1/{name}.submission.json")
+    schema_validator("JobSubmission").validate(submission)
+
+
+@pytest.mark.parametrize("name", INVALID_REGIME)
+def test_each_negative_case_of_the_histograms_says_whether_the_schema_refuses_it(
+    schema_validator: Validator, read_fixture: Reader, name: str
+) -> None:
+    case = read_fixture(f"regime-histogram-1/invalid/{name}.json")
+    assert schema_validator("JobSubmission").is_valid(case["body"]) is case["schema_valid"]
+    assert case["expect"]["status"] == 422
+
+
+def test_the_reference_histograms_give_every_call(read_fixture: Reader) -> None:
+    expected = read_fixture("regime-histogram-1/reference.expected.json")["expected"]
+    assert set(expected["summary"]) == set(make_fixtures.REGIME_CALLS)
+    assert all(count >= 1 for count in expected["summary"].values())
+    calls = [item["call"] for item in expected["items"]]
+    assert calls == [call for _item, _counts, call in make_fixtures.REGIME_ITEMS]
+
+
+def test_the_contract_defaults_of_the_histograms_are_the_engine_defaults() -> None:
+    from civiqhub_selene.ordinal.verdicts import VerdictTriangle
+
+    defaults = make_fixtures.regime_defaults()
+    engine = VerdictTriangle()
+    assert defaults == {
+        "debate_threshold": engine.rule.debate_threshold,
+        "neutral_band": engine.rule.neutral_band,
+        "certainty": engine.certainty,
+        "min_votes": engine.min_votes,
+        "draws": engine.draws,
+        "kept_samples": engine.kept_samples,
+    }
 
 
 def test_the_reference_holds_every_cell_state(read_fixture: Reader) -> None:

@@ -1,0 +1,104 @@
+{
+  "description": "TEST ONLY. Negative case 'certainty-above-one' of regime.histogram, schema 1.",
+  "schema_valid": false,
+  "expect": {
+    "status": 422,
+    "code": "invalid_request"
+  },
+  "body": {
+    "kind": "regime.histogram",
+    "schema_version": 1,
+    "submission_key": "test-only:regime:0001",
+    "caller_reference": "test-only/regime-1",
+    "payload": {
+      "scope": {
+        "project": "prj-test-only"
+      },
+      "items": [
+        {
+          "id": "itm-adopt",
+          "revision": "itm-adopt-rev-1",
+          "counts": [
+            0,
+            1,
+            2,
+            8,
+            25
+          ]
+        },
+        {
+          "id": "itm-reject",
+          "revision": "itm-reject-rev-1",
+          "counts": [
+            30,
+            6,
+            2,
+            1,
+            0
+          ]
+        },
+        {
+          "id": "itm-debate",
+          "revision": "itm-debate-rev-1",
+          "counts": [
+            14,
+            3,
+            1,
+            2,
+            13
+          ]
+        },
+        {
+          "id": "itm-indifferent",
+          "revision": "itm-indifferent-rev-1",
+          "counts": [
+            1,
+            4,
+            30,
+            4,
+            1
+          ]
+        },
+        {
+          "id": "itm-uncertain",
+          "revision": "itm-uncertain-rev-1",
+          "counts": [
+            0,
+            2,
+            3,
+            3,
+            7
+          ]
+        },
+        {
+          "id": "itm-few",
+          "revision": "itm-few-rev-1",
+          "counts": [
+            0,
+            0,
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "id": "itm-none",
+          "revision": "itm-none-rev-1",
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "parameters": {
+        "min_votes": 5,
+        "kept_samples": 8,
+        "certainty": 1.5
+      },
+      "seed": 20261203
+    }
+  }
+}
