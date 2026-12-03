@@ -88,6 +88,7 @@ Accueil <self>
 Premiers pas <getting-started>
 Échelles par proposition <scales>
 Service de calcul <service>
+Serveur MCP <mcp>
 Plan de la bibliothèque <library-map>
 Architecture <architecture>
 Exemples <examples>

@@ -1,0 +1,8 @@
+# The image of selene-mcp reads only these files of the repository (services/mcp/Dockerfile).
+# BuildKit reads this file instead of the .dockerignore of the root, which is the service's.
+*
+!dist/mcp/civiqhub_selene-*.whl
+!dist/mcp/selene_mcp-*.whl
+!dist/mcp/wheelhouse/*.whl
+!services/mcp/requirements.lock
+**/__pycache__
