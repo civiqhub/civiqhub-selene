@@ -62,6 +62,11 @@ RESULT_SCHEMAS = {
     2: "selene.coclustering.single.result/2",
 }
 """The result schema of each payload schema of ``coclustering.single`` this client reads."""
+REGIME_KIND = "regime.histogram"
+REGIME_RESULT_SCHEMA = "selene.regime.histogram.result/1"
+"""The result schema of ``regime.histogram``, payload schema 1 (since contract 1.3.0)."""
+CALLS = ("debate", "adopt", "reject", "indifferent", "uncertain", "waiting")
+"""What ``regime.histogram`` may call an item."""
 TERMINAL_STATES = frozenset({"succeeded", "failed"})
 JOB_FIELDS = (
     "id",
@@ -276,12 +281,17 @@ def check_job(job: object) -> None:
 
 
 def check_result(result: Mapping[str, Any]) -> None:
-    """Check the fields of a ``selene.coclustering.single.result/1`` or ``/2``.
+    """Check the fields of a ``selene.coclustering.single.result/1`` or ``/2``, or of a
+    ``selene.regime.histogram.result/1``.
 
-    A result of payload schema 2 gives the scales of the items and the scale of each.
+    A result of payload schema 2 gives the scales of the items and the scale of each; a
+    result of ``regime.histogram`` gives one call per item and the number of each call.
     """
     schema = result.get("schema")
-    expect(schema in RESULT_SCHEMAS.values(), "unknown result schema")
+    expect(
+        schema in RESULT_SCHEMAS.values() or schema == REGIME_RESULT_SCHEMA,
+        "unknown result schema",
+    )
     expect(isinstance(result.get("available"), bool), "result.available is not a boolean")
     provenance = result.get("provenance")
     expect(isinstance(provenance, dict), "result without provenance")
@@ -292,6 +302,14 @@ def check_result(result: Mapping[str, Any]) -> None:
         value = result.get("value")
         expect(isinstance(value, dict), "an available result has a value")
         assert isinstance(value, dict)
+        if schema == REGIME_RESULT_SCHEMA:
+            calls = [item["call"] for item in value["items"]]
+            expect(all(call in CALLS for call in calls), "unknown call")
+            expect(
+                value["summary"] == {call: calls.count(call) for call in CALLS},
+                "the summary counts the calls of the items",
+            )
+            return
         expect(len(value["group_index"]) == len(value["voters"]), "one group per voter")
         expect(len(value["block_index"]) == len(value["items"]), "one block per item")
         if schema == RESULT_SCHEMAS[2]:
@@ -330,6 +348,12 @@ def load_reference(stem: str | pathlib.Path) -> tuple[dict[str, Any], dict[str, 
 
 
 def _close(found: object, wanted: object, relative: float, absolute: float) -> bool:
+    if isinstance(wanted, Mapping):
+        return (
+            isinstance(found, Mapping)
+            and found.keys() == wanted.keys()
+            and all(_close(found[key], wanted[key], relative, absolute) for key in wanted)
+        )
     if isinstance(wanted, list):
         return (
             isinstance(found, list)
@@ -442,6 +466,18 @@ def compare_with_reference(job: Mapping[str, Any], reference: Mapping[str, Any])
         return problems
     relative = reference["tolerance"]["relative"]
     absolute = reference["tolerance"]["absolute"]
+    if result["schema"] == REGIME_RESULT_SCHEMA:
+        found = result["value"]
+        identity = ("id", "revision", "votes", "verdict", "call")
+        if [[item[name] for name in identity] for item in found["items"]] != [
+            [item[name] for name in identity] for item in expected["items"]
+        ]:
+            problems.append("items, votes, verdicts or calls differ")
+        elif not _close(found["items"], expected["items"], relative, absolute):
+            problems.append("weights, certainties, probabilities or samples outside the tolerance")
+        if found["summary"] != expected["summary"]:
+            problems.append("summary differs")
+        return problems
     value = canonical_value(result["value"])
     expected = canonical_value(expected)
     for name in ("group_index", "block_index"):
@@ -468,7 +504,10 @@ def summary(job: Mapping[str, Any]) -> dict[str, Any]:
         data["method"] = result["provenance"]["method"]
         data["computation"] = result["provenance"]["fingerprint"]
         data["available"] = result["available"]
-        if result["available"]:
+        if result["available"] and result["schema"] == REGIME_RESULT_SCHEMA:
+            data["items"] = len(result["value"]["items"])
+            data["calls"] = result["value"]["summary"]
+        elif result["available"]:
             value = result["value"]
             sizes = [
                 value["group_index"].count(group) for group in range(1 + max(value["group_index"]))
@@ -491,8 +530,10 @@ def _fresh_key(prefix: str) -> str:
     return f"{prefix}:{uuid.uuid4().hex}"
 
 
-def _advertises(client: SeleneClient, schema_version: int) -> bool:
-    """Whether the service says it accepts ``coclustering.single`` at this schema version."""
+def _advertises(
+    client: SeleneClient, schema_version: int, kind: str = "coclustering.single"
+) -> bool:
+    """Whether the service says it accepts ``kind`` at this payload schema version."""
     try:
         answer = client.service()
     except OSError:
@@ -500,8 +541,8 @@ def _advertises(client: SeleneClient, schema_version: int) -> bool:
     if answer.status != 200 or not isinstance(answer.body, dict):
         return False
     return any(
-        kind.get("kind") == "coclustering.single" and schema_version in kind["schema_versions"]
-        for kind in answer.body.get("kinds", [])
+        entry.get("kind") == kind and schema_version in entry["schema_versions"]
+        for entry in answer.body.get("kinds", [])
     )
 
 
@@ -512,6 +553,8 @@ def run_check(client: SeleneClient, *, wait_timeout: float = 300.0) -> list[dict
     no job behind: it deletes the jobs it created. When the service accepts payload
     schema 2 of ``coclustering.single`` (items on their own scales, since contract
     1.2.0), the suite also refuses its negative cases and computes its reference survey.
+    When it accepts ``regime.histogram`` (since contract 1.3.0), the suite refuses its
+    negative cases and computes its reference histograms and its explained absence.
     """
     reports: list[dict[str, Any]] = []
     created: list[str] = []
@@ -520,6 +563,8 @@ def run_check(client: SeleneClient, *, wait_timeout: float = 300.0) -> list[dict
     )
     no_votes_submission, no_votes = load_reference(FIXTURES / "coclustering-single-1" / "no-votes")
     survey_submission, survey = load_reference(FIXTURES / "coclustering-single-2" / "reference")
+    regime_submission, regime = load_reference(FIXTURES / "regime-histogram-1" / "reference")
+    no_items_submission, no_items = load_reference(FIXTURES / "regime-histogram-1" / "no-items")
 
     def step(name: str, check: Callable[[], None]) -> None:
         try:
@@ -614,6 +659,31 @@ def run_check(client: SeleneClient, *, wait_timeout: float = 300.0) -> list[dict
         problems = compare_with_reference(done.body, survey)
         expect(not problems, "; ".join(problems))
 
+    def regime_computation() -> None:
+        for submission, expected in (
+            (regime_submission, regime),
+            (no_items_submission, no_items),
+        ):
+            submission = dict(submission)
+            submission["submission_key"] = _fresh_key("test-only:regime")
+            answer = client.submit(submission)
+            expect(
+                answer.status == 202, f"submission answered {answer.status} ({answer.error_code})"
+            )
+            created.append(answer.body["id"])
+            expect(
+                answer.body["content_fingerprint"] == expected["content_fingerprint"],
+                "fingerprint",
+            )
+            done = client.wait(answer.body["id"], timeout=wait_timeout)
+            check_job(done.body)
+            expect(
+                done.body["result"]["schema"] == REGIME_RESULT_SCHEMA,
+                "histograms give a regime result",
+            )
+            problems = compare_with_reference(done.body, expected)
+            expect(not problems, "; ".join(problems))
+
     def computation() -> None:
         submission = dict(reference_submission)
         submission["submission_key"] = _fresh_key("test-only:check")
@@ -669,6 +739,9 @@ def run_check(client: SeleneClient, *, wait_timeout: float = 300.0) -> list[dict
     if _advertises(client, 2):
         step("refuses-invalid-scales", lambda: refuses_invalid("coclustering-single-2"))
         step("computation-scales", survey_computation)
+    if _advertises(client, 1, REGIME_KIND):
+        step("refuses-invalid-regime", lambda: refuses_invalid("regime-histogram-1"))
+        step("computation-regime", regime_computation)
     step("explained-absence", explained_absence)
     step("deletion", deletion)
     for job_id in created:

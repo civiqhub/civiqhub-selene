@@ -63,6 +63,12 @@ def test_the_child_process_describes_the_engine() -> None:
             "method": {"name": "latent_block_model", "version": "0.1.0"},
         }
         for version in (1, 2)
+    ] + [
+        {
+            "kind": "regime.histogram",
+            "schema_version": 1,
+            "method": {"name": "verdict_triangle", "version": "0.1.0"},
+        }
     ]
 
 
