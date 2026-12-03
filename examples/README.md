@@ -1,5 +1,11 @@
 # Examples
 
+## HCE and DREES case study
+
+[HCE_DREES.ipynb](hce_drees/HCE_DREES.ipynb) applies the ordinal single- and mixed-membership models to two opinion surveys. The saved results are aggregate statistics. Re-running the empirical analysis uses local survey extracts. See the [case study README](hce_drees/README.md) for the data sources and instructions.
+
+## Synthetic tutorials
+
 Notebooks that run SELENE from end to end, on synthetic data only. Each one loads votes
 from a CSV file, starts a block model, runs a full inference and draws the result.
 
