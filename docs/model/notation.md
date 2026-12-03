@@ -131,3 +131,10 @@ The pages that define these quantities give their formulas and the lines of the 
 | $n$ | The number of votes of the counts, $\sum_{k=1}^{5} N_k$ | {py:attr}`~civiqhub_selene.ordinal.VoteCounts.total` |
 | $f_k$ | The share of the votes at the level $k$, an exact fraction | {py:attr}`~civiqhub_selene.ordinal.VoteCounts.shares` |
 | $f_{\leq k}$ | The share of the votes at the level $k$ or below, for $k$ from $1$ to $4$ | {py:attr}`~civiqhub_selene.ordinal.VoteCounts.cumulative_shares` |
+| $a_c$ | The share of the votes above the threshold $c$, $1 - f_{\leq c}$, for $c$ from $1$ to $4$ | `ordinal.verdicts._above` (internal) |
+| $t$ | The mean level of the votes, scaled to $[0, 1]$ | {py:func}`~civiqhub_selene.ordinal.verdicts.mean_position` |
+| $d$ | Leik's ordinal dispersion | {py:func}`~civiqhub_selene.ordinal.verdicts.leik_dispersion` |
+| $w_{\mathrm{r}}$, $w_{\mathrm{d}}$, $w_{\mathrm{a}}$ | The weights of reject, debate and adopt of one item, which sum to one | {py:class}`~civiqhub_selene.ordinal.verdicts.VerdictWeights` |
+| $\tau_{\mathrm{v}}$ | The debate threshold of a verdict | {py:attr}`~civiqhub_selene.ordinal.VerdictRule.debate_threshold` |
+| $\delta_{\mathrm{v}}$ | The neutral band of a verdict | {py:attr}`~civiqhub_selene.ordinal.VerdictRule.neutral_band` |
+| $\gamma_{\mathrm{v}}$ | The certainty from which a verdict is called | {py:attr}`~civiqhub_selene.ordinal.VerdictTriangle.certainty` |

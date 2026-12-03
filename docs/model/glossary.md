@@ -32,4 +32,4 @@ The engine uses one word for each thing, the same in the code, the reference of 
 
 ## Words without an entry
 
-The words split, dissensus and regime of the ordinal family name quantities that are defined in the design notes of the engine and not implemented: no name of the code holds them, and they have no entry here.
+The triangle of verdicts of the ordinal family is described in [the ordinal family](ordinal.md#the-triangle-of-verdicts).

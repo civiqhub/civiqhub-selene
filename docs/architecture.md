@@ -40,7 +40,7 @@ This page describes how the engine is built: the contract every method shares, t
 | `civiqhub_selene.viz.draw` | `draw_coclustering`, `draw_memberships`, `draw_roles`, `draw_groups`, `plot_vote_matrix`, `plot_spectrum`, `plot_embedding`, `plot_history`, `plot_mixedness` | NumPy, NetworkX, Matplotlib |
 | `civiqhub_selene.viz.style` | The colours of the figures | standard library |
 
-Not written yet: the dissensus index and the collective regime (`ordinal`), the choice of shape (`select_shape`), the consensus between groups and the `cocluster` function.
+Not written yet: the choice of shape (`select_shape`), the consensus between groups and the `cocluster` function.
 
 ## The contract of a method
 
