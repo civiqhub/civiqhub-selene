@@ -965,3 +965,28 @@ body[data-theme="dark"] .mermaid .arrowMarkerPath {
     fill: #868686 !important;
   }
 }
+
+/* --- Figures of the guide ------------------------------------------------- */
+
+.selene-figure {
+  margin: 1.75rem 0;
+}
+
+.selene-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.selene-figure--narrow img {
+  max-width: 34rem;
+}
+
+.selene-figure figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--color-foreground-secondary);
+  text-align: center;
+}

@@ -7,7 +7,7 @@ This page says where each thing lives: which module to import, which page of the
 | Part | What it is for | Needs |
 | --- | --- | --- |
 | [`civiqhub_selene`](reference/civiqhub_selene.md) | The contract every method shares. You meet it through every result, whatever the method | The standard library |
-| [`civiqhub_selene.ordinal`](reference/civiqhub_selene.ordinal.md) | The ordinal reading: the votes of one item on the agreement scale | The standard library |
+| [`civiqhub_selene.ordinal`](reference/civiqhub_selene.ordinal.md) | The ordinal reading: the votes of one item, its dissensus, and the [triangle of verdicts](verdicts/index.md) | The standard library |
 | [`civiqhub_selene.blocks`](reference/civiqhub_selene.blocks.md) | Co-clustering: the vote matrix, the block models, their starts and their values | NumPy, behind the `blocks` extra |
 | [`civiqhub_selene.viz`](reference/civiqhub_selene.viz.md) | Graphs and figures of co-clustering results | NetworkX and Matplotlib, behind the `viz` extra |
 
@@ -20,6 +20,7 @@ Importing `civiqhub_selene` or `civiqhub_selene.ordinal` never loads NumPy. Impo
 | I want to | Use | Module | Model |
 | --- | --- | --- | --- |
 | Count the votes of one item | {py:class}`~civiqhub_selene.ordinal.counts.VoteCounts` | [`ordinal.counts`](reference/civiqhub_selene.ordinal.counts.md) | [The data](model/data.md#the-votes-of-a-group-on-a-block) |
+| Count the votes of one item on a scale of any number of levels | {py:class}`~civiqhub_selene.ordinal.verdicts.LevelCounts` | [`ordinal.verdicts`](reference/civiqhub_selene.ordinal.verdicts.md) | [Règle, certitude et échelles](verdicts/settings.md#scales-of-any-length) |
 | Hold the votes of many voters on many items | {py:class}`~civiqhub_selene.blocks.data.VoteMatrix` | [`blocks.data`](reference/civiqhub_selene.blocks.data.md) | [The data](model/data.md#three-states-per-cell) |
 | Load a wide survey CSV into a vote matrix | {py:func}`~civiqhub_selene.blocks.survey.read_survey_csv` | [`blocks.survey`](reference/civiqhub_selene.blocks.survey.md) | [The data](model/data.md#three-states-per-cell) |
 | Align voter attributes to the matrix | {py:class}`~civiqhub_selene.blocks.covariates.VoterCovariates` | [`blocks.covariates`](reference/civiqhub_selene.blocks.covariates.md) | — |
@@ -34,6 +35,7 @@ In a vote matrix, a cell is voted, shown without a vote, or not shown. An empty 
 
 | I want to | Use | Module | Model |
 | --- | --- | --- | --- |
+| Place items between reject, debate and adopt, with the certainty of each verdict | {py:class}`~civiqhub_selene.ordinal.verdicts.VerdictTriangle`, {py:func}`~civiqhub_selene.ordinal.verdicts.place`, {py:class}`~civiqhub_selene.ordinal.verdicts.VerdictRule` | [`ordinal.verdicts`](reference/civiqhub_selene.ordinal.verdicts.md) | [The ordinal family](model/ordinal.md#the-triangle-of-verdicts) |
 | Co-cluster with one group per voter | {py:class}`~civiqhub_selene.blocks.single.LatentBlockModel` | [`blocks.single`](reference/civiqhub_selene.blocks.single.md) | [The latent block model](model/latent-block-model.md) |
 | Co-cluster with mixed memberships: a voter follows one group per block | {py:class}`~civiqhub_selene.blocks.mixed.MixedMembershipBlockModel` | [`blocks.mixed`](reference/civiqhub_selene.blocks.mixed.md) | [The mixed-membership model](model/mixed-membership.md) |
 | Start a model from regularised spectral co-clustering | {py:class}`~civiqhub_selene.blocks.starts.SpectralStart` | [`blocks.starts`](reference/civiqhub_selene.blocks.starts.md) | [The starts](model/initialization.md#the-spectral-start) |
@@ -113,4 +115,4 @@ A module whose name starts with an underscore, such as `civiqhub_selene.blocks._
 
 ## Not written yet
 
-The dissensus index and the collective regime of the ordinal family, the choice of the number of groups and blocks (`select_shape`, with the integrated likelihood and the held-out likelihood), the consensus between groups and the `cocluster` function are planned. The [changelog](changelog.md) lists what each version adds.
+Measures of dissensus other than Leik's, the automatic choice of the thresholds of the triangle of verdicts, the choice of the number of groups and blocks (`select_shape`, with the integrated likelihood and the held-out likelihood), the consensus between groups and the `cocluster` function are planned. The [changelog](changelog.md) lists what each version adds.
