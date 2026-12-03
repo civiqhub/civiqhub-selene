@@ -28,7 +28,7 @@ WIDE = InstanceLimits(max_voters=20_000, max_items=5_000, max_cells=2_000_000, m
 INVALID = sorted(
     path.stem
     for path in (make_fixtures.FIXTURES / "regime-histogram-1" / "invalid").glob("*.json")
-    if path.stem != "schema-version-2"
+    if path.stem != "schema-version-0"
 )
 
 
@@ -42,7 +42,7 @@ def reference() -> dict[str, Any]:
 
 def test_the_adapter_serves_regime_histogram_1() -> None:
     assert type(adapter_for("regime.histogram", 1)) is RegimeHistogramV1
-    assert adapter_for("regime.histogram", 2) is None
+    assert adapter_for("regime.histogram", 3) is None
 
 
 def test_the_transfer_object_defaults_are_those_of_the_contract() -> None:

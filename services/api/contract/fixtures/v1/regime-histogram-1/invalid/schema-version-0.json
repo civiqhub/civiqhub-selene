@@ -1,5 +1,5 @@
 {
-  "description": "TEST ONLY. Negative case 'schema-version-2' of regime.histogram, schema 1.",
+  "description": "TEST ONLY. Negative case 'schema-version-0' of regime.histogram, schema 1.",
   "schema_valid": false,
   "expect": {
     "status": 422,
@@ -7,7 +7,7 @@
   },
   "body": {
     "kind": "regime.histogram",
-    "schema_version": 2,
+    "schema_version": 0,
     "submission_key": "test-only:regime:0001",
     "caller_reference": "test-only/regime-1",
     "payload": {

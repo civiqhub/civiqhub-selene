@@ -64,7 +64,8 @@ RESULT_SCHEMAS = {
 """The result schema of each payload schema of ``coclustering.single`` this client reads."""
 REGIME_KIND = "regime.histogram"
 REGIME_RESULT_SCHEMA = "selene.regime.histogram.result/1"
-"""The result schema of ``regime.histogram``, payload schema 1 (since contract 1.3.0)."""
+"""The result schema of ``regime.histogram``, payload schemas 1 (since contract 1.3.0) and 2
+(scales of K levels, since contract 1.4.0)."""
 CALLS = ("debate", "adopt", "reject", "indifferent", "uncertain", "waiting")
 """What ``regime.histogram`` may call an item."""
 TERMINAL_STATES = frozenset({"succeeded", "failed"})
@@ -554,7 +555,9 @@ def run_check(client: SeleneClient, *, wait_timeout: float = 300.0) -> list[dict
     schema 2 of ``coclustering.single`` (items on their own scales, since contract
     1.2.0), the suite also refuses its negative cases and computes its reference survey.
     When it accepts ``regime.histogram`` (since contract 1.3.0), the suite refuses its
-    negative cases and computes its reference histograms and its explained absence.
+    negative cases and computes its reference histograms and its explained absence; when
+    it accepts its payload schema 2 (scales of K levels, since contract 1.4.0), the suite
+    also refuses those negative cases and computes those reference histograms.
     """
     reports: list[dict[str, Any]] = []
     created: list[str] = []
@@ -565,6 +568,7 @@ def run_check(client: SeleneClient, *, wait_timeout: float = 300.0) -> list[dict
     survey_submission, survey = load_reference(FIXTURES / "coclustering-single-2" / "reference")
     regime_submission, regime = load_reference(FIXTURES / "regime-histogram-1" / "reference")
     no_items_submission, no_items = load_reference(FIXTURES / "regime-histogram-1" / "no-items")
+    levels_submission, levels = load_reference(FIXTURES / "regime-histogram-2" / "reference")
 
     def step(name: str, check: Callable[[], None]) -> None:
         try:
@@ -659,11 +663,8 @@ def run_check(client: SeleneClient, *, wait_timeout: float = 300.0) -> list[dict
         problems = compare_with_reference(done.body, survey)
         expect(not problems, "; ".join(problems))
 
-    def regime_computation() -> None:
-        for submission, expected in (
-            (regime_submission, regime),
-            (no_items_submission, no_items),
-        ):
+    def regime_computation(*references: tuple[dict[str, Any], dict[str, Any]]) -> None:
+        for submission, expected in references:
             submission = dict(submission)
             submission["submission_key"] = _fresh_key("test-only:regime")
             answer = client.submit(submission)
@@ -741,7 +742,18 @@ def run_check(client: SeleneClient, *, wait_timeout: float = 300.0) -> list[dict
         step("computation-scales", survey_computation)
     if _advertises(client, 1, REGIME_KIND):
         step("refuses-invalid-regime", lambda: refuses_invalid("regime-histogram-1"))
-        step("computation-regime", regime_computation)
+        step(
+            "computation-regime",
+            lambda: regime_computation(
+                (regime_submission, regime), (no_items_submission, no_items)
+            ),
+        )
+    if _advertises(client, 2, REGIME_KIND):
+        step("refuses-invalid-regime-2", lambda: refuses_invalid("regime-histogram-2"))
+        step(
+            "computation-regime-2",
+            lambda: regime_computation((levels_submission, levels)),
+        )
     step("explained-absence", explained_absence)
     step("deletion", deletion)
     for job_id in created:

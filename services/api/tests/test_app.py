@@ -175,7 +175,7 @@ def test_the_service_describes_itself(tmp_path: pathlib.Path, schema_validator: 
             },
             {
                 "kind": "regime.histogram",
-                "schema_versions": [1],
+                "schema_versions": [1, 2],
                 "method": {"name": "verdict_triangle", "version": "0.1.0"},
             },
         ]
@@ -389,3 +389,27 @@ def test_the_start_up_check_refuses_another_engine(tmp_path: pathlib.Path) -> No
     with pytest.raises(RuntimeError, match="another engine version"):
         asyncio.run(service.start())
     assert service.phase == "starting"
+
+
+def test_histograms_on_k_levels_from_submission_to_verdicts(
+    tmp_path: pathlib.Path, schema_validator: Validator, read_fixture: Reader
+) -> None:
+    expected = read_fixture("regime-histogram-2/reference.expected.json")
+    refused = read_fixture("regime-histogram-2/invalid/unknown-scale.json")
+    body = make_fixtures.regime_submission_2()
+
+    async def scenario(client: httpx.AsyncClient) -> None:
+        answer = await client.post("/v1/jobs", headers=AUTH, json=refused["body"])
+        assert (answer.status_code, answer.json()["error"]["code"]) == (422, "invalid_request")
+        answer = await client.post("/v1/jobs", headers=AUTH, json=body)
+        assert answer.status_code == 202
+        job = answer.json()
+        assert (job["kind"], job["schema_version"]) == ("regime.histogram", 2)
+        assert job["content_fingerprint"] == expected["content_fingerprint"]
+        done = await finished(client, job["id"])
+        schema_validator("Job").validate(done)
+        selene_contract.check_job(done)
+        assert selene_contract.compare_with_reference(done, expected) == []
+        assert done["result"]["schema"] == "selene.regime.histogram.result/1"
+
+    run_with(tmp_path, scenario)

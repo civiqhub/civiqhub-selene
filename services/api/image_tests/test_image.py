@@ -272,6 +272,7 @@ class TestService:
             "coclustering-single-1",
             "coclustering-single-2",
             "regime-histogram-1",
+            "regime-histogram-2",
         }
 
     def test_the_logs_carry_no_secret_and_no_data(self, deploy: Deploy) -> None:

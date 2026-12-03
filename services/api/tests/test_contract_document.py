@@ -144,7 +144,7 @@ def test_every_job_field_is_always_present(openapi: dict[str, Any]) -> None:
     assert set(job["required"]) == set(job["properties"])
 
 
-def test_the_supported_submissions_are_coclustering_single_1_and_2_and_regime_histogram_1(
+def test_the_supported_submissions_are_coclustering_single_1_and_2_and_regime_histogram_1_and_2(
     openapi: dict[str, Any],
 ) -> None:
     branches = openapi["components"]["schemas"]["JobSubmission"]["oneOf"]
@@ -152,10 +152,12 @@ def test_the_supported_submissions_are_coclustering_single_1_and_2_and_regime_hi
         {"$ref": "#/components/schemas/CoclusteringSingleV1Submission"},
         {"$ref": "#/components/schemas/CoclusteringSingleV2Submission"},
         {"$ref": "#/components/schemas/RegimeHistogramV1Submission"},
+        {"$ref": "#/components/schemas/RegimeHistogramV2Submission"},
     ]
-    regime = openapi["components"]["schemas"]["RegimeHistogramV1Submission"]
-    assert regime["properties"]["kind"]["const"] == "regime.histogram"
-    assert regime["properties"]["schema_version"]["const"] == 1
+    for version in (1, 2):
+        regime = openapi["components"]["schemas"][f"RegimeHistogramV{version}Submission"]
+        assert regime["properties"]["kind"]["const"] == "regime.histogram"
+        assert regime["properties"]["schema_version"]["const"] == version
     for version in (1, 2):
         submission = openapi["components"]["schemas"][f"CoclusteringSingleV{version}Submission"]
         assert submission["properties"]["kind"]["const"] == "coclustering.single"

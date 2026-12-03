@@ -37,7 +37,7 @@ from civiqhub_selene.blocks import (
     VoteMatrix,
 )
 from civiqhub_selene.blocks.responses import Categorical, OrdinalProbit, Thresholds
-from civiqhub_selene.ordinal import VoteCounts
+from civiqhub_selene.ordinal import LevelCounts, VoteCounts
 from civiqhub_selene.ordinal.verdicts import Histograms, VerdictRule, VerdictTriangle
 from selene_contract import canonical_value
 
@@ -132,6 +132,23 @@ REGIME_ITEMS = (
 REGIME_SEED = 20261203
 REGIME_CALLS = ("debate", "adopt", "reject", "indifferent", "uncertain", "waiting")
 
+# Kind regime.histogram, payload schema 2: invented vote counts on scales of 2 to 10
+# ordered levels, the first count being the strongest disagreement. Each scale declares
+# its scores; only their order matters. With min_votes 5, the item of two votes waits.
+REGIME_SCALES_2 = {f"likert-{levels}": list(range(1, levels + 1)) for levels in (2, 3, 4, 5, 7, 10)}
+REGIME_ITEMS_2 = (
+    ("itm-l3-adopt", "likert-3", (2, 6, 22), "adopt"),
+    ("itm-l3-reject", "likert-3", (25, 4, 1), "reject"),
+    ("itm-l7-debate", "likert-7", (12, 2, 1, 0, 1, 3, 12), "debate"),
+    ("itm-l7-indifferent", "likert-7", (0, 1, 4, 30, 4, 1, 0), "indifferent"),
+    ("itm-l2-reject", "likert-2", (28, 2), "reject"),
+    ("itm-l2-debate", "likert-2", (14, 16), "debate"),
+    ("itm-l10-adopt", "likert-10", (0, 0, 0, 0, 1, 1, 2, 4, 10, 20), "adopt"),
+    ("itm-l5-uncertain", "likert-5", (0, 2, 3, 3, 7), "uncertain"),
+    ("itm-l4-few", "likert-4", (0, 1, 1, 0), "waiting"),
+)
+REGIME_SEED_2 = 20261204
+
 
 def contract_version() -> str:
     """Return ``info.version`` of openapi.yaml."""
@@ -225,6 +242,10 @@ def normalised(submission: dict[str, Any]) -> dict[str, Any]:
         for name in ("debate_threshold", "neutral_band", "certainty"):
             parameters[name] = float(parameters[name])
         payload["parameters"] = parameters
+        if version == 2:
+            declared = {scale["id"]: scale["scores"] for scale in payload["scales"]}
+            used = list(dict.fromkeys(item["scale"] for item in payload["items"]))
+            payload["scales"] = [{"id": scale, "scores": declared[scale]} for scale in used]
         return {"kind": submission["kind"], "schema_version": version, "payload": payload}
     parameters = {**contract_defaults(version), **payload.get("parameters", {})}
     if version == 2:
@@ -546,6 +567,28 @@ def regime_submission() -> dict[str, Any]:
     }
 
 
+def regime_submission_2() -> dict[str, Any]:
+    """Return the reference submission of ``regime.histogram``, schema 2: scales of K levels."""
+    return {
+        "kind": REGIME_KIND,
+        "schema_version": 2,
+        "submission_key": "test-only:regime:0002",
+        "caller_reference": "test-only/regime-2",
+        "payload": {
+            "scope": {"project": "prj-test-only"},
+            "scales": [
+                {"id": scale, "scores": scores} for scale, scores in REGIME_SCALES_2.items()
+            ],
+            "items": [
+                {"id": item, "revision": f"{item}-rev-1", "scale": scale, "counts": list(counts)}
+                for item, scale, counts, _call in REGIME_ITEMS_2
+            ],
+            "parameters": {"min_votes": 5, "kept_samples": 8},
+            "seed": REGIME_SEED_2,
+        },
+    }
+
+
 def no_items_submission() -> dict[str, Any]:
     """Return a submission of ``regime.histogram`` whose answer is an explained absence."""
     return {
@@ -570,8 +613,9 @@ def regime_estimate(submission: dict[str, Any]) -> Any:
         draws=parameters["draws"],
         kept_samples=parameters["kept_samples"],
     )
+    counts = LevelCounts if submission["schema_version"] == 2 else VoteCounts
     histograms = Histograms(
-        VoteCounts(tuple(item["counts"]), name=f"{item['id']}/{item['revision']}")
+        counts(tuple(item["counts"]), name=f"{item['id']}/{item['revision']}")
         for item in payload["items"]
     )
     return estimator.estimate(histograms, seed=payload["seed"])
@@ -667,8 +711,8 @@ def invalid_regime_submissions(base: dict[str, Any]) -> dict[str, dict[str, Any]
     def missing_seed(body: dict[str, Any]) -> None:
         del body["payload"]["seed"]
 
-    def schema_version_2(body: dict[str, Any]) -> None:
-        body["schema_version"] = 2
+    def schema_version_0(body: dict[str, Any]) -> None:
+        body["schema_version"] = 0
 
     cases: dict[str, tuple[bool, int, str, Any]] = {
         # name: (valid against the JSON schema, status, code, change)
@@ -678,7 +722,8 @@ def invalid_regime_submissions(base: dict[str, Any]) -> dict[str, dict[str, Any]
         "individual-votes": (False, 422, "invalid_request", individual_votes),
         "certainty-above-one": (False, 422, "invalid_request", certainty_above_one),
         "missing-seed": (False, 422, "invalid_request", missing_seed),
-        "schema-version-2": (False, 422, "unsupported_schema_version", schema_version_2),
+        # 0 is never a payload schema version: the case stays true when versions are added.
+        "schema-version-0": (False, 422, "unsupported_schema_version", schema_version_0),
         # Valid against the JSON schema, refused by the semantic checks of the service.
         "duplicate-item": (True, 422, "invalid_request", duplicate_item),
         "too-many-votes": (True, 422, "invalid_request", too_many_votes),
@@ -687,6 +732,82 @@ def invalid_regime_submissions(base: dict[str, Any]) -> dict[str, dict[str, Any]
     return {
         name: {
             "description": f"TEST ONLY. Negative case {name!r} of regime.histogram, schema 1.",
+            "schema_valid": schema_valid,
+            "expect": {"status": status, "code": code},
+            "body": variant(change),
+        }
+        for name, (schema_valid, status, code, change) in cases.items()
+    }
+
+
+def invalid_regime_submissions_2(base: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Return the negative submissions of ``regime.histogram``, payload schema 2."""
+
+    def variant(change: Any) -> dict[str, Any]:
+        body = copy.deepcopy(base)
+        change(body)
+        return body
+
+    def scales(body: dict[str, Any]) -> list[dict[str, Any]]:
+        declared: list[dict[str, Any]] = body["payload"]["scales"]
+        return declared
+
+    def one_score(body: dict[str, Any]) -> None:
+        scales(body)[0]["scores"] = [1]
+
+    def missing_scale(body: dict[str, Any]) -> None:
+        del body["payload"]["items"][0]["scale"]
+
+    def no_scales(body: dict[str, Any]) -> None:
+        del body["payload"]["scales"]
+
+    def eleven_counts_on_two(body: dict[str, Any]) -> None:
+        body["payload"]["items"][4]["counts"] = [1] * 12
+
+    def unknown_scale(body: dict[str, Any]) -> None:
+        body["payload"]["items"][0]["scale"] = "likert-6"
+
+    def unused_scale(body: dict[str, Any]) -> None:
+        scales(body).append({"id": "likert-6", "scores": [1, 2, 3, 4, 5, 6]})
+
+    def repeated_scale_id(body: dict[str, Any]) -> None:
+        scales(body)[1]["id"] = scales(body)[0]["id"]
+
+    def repeated_scores(body: dict[str, Any]) -> None:
+        scales(body).append({"id": "agreement-5", "scores": [1, 2, 3, 4, 5]})
+        body["payload"]["items"][7]["scale"] = "agreement-5"
+
+    def scores_not_increasing(body: dict[str, Any]) -> None:
+        scales(body)[1]["scores"] = [3, 2, 1]
+
+    def counts_off_scale(body: dict[str, Any]) -> None:
+        body["payload"]["items"][0]["counts"] = [2, 6, 21, 1]
+
+    def duplicate_item(body: dict[str, Any]) -> None:
+        body["payload"]["items"][1]["id"] = body["payload"]["items"][0]["id"]
+
+    def samples_above_draws(body: dict[str, Any]) -> None:
+        body["payload"]["parameters"].update(draws=10, kept_samples=20)
+
+    cases: dict[str, tuple[bool, int, str, Any]] = {
+        # name: (valid against the JSON schema, status, code, change)
+        "one-score": (False, 422, "invalid_request", one_score),
+        "missing-scale": (False, 422, "invalid_request", missing_scale),
+        "no-scales": (False, 422, "invalid_request", no_scales),
+        "too-many-counts": (False, 422, "invalid_request", eleven_counts_on_two),
+        # Valid against the JSON schema, refused by the semantic checks of the service.
+        "unknown-scale": (True, 422, "invalid_request", unknown_scale),
+        "unused-scale": (True, 422, "invalid_request", unused_scale),
+        "repeated-scale-id": (True, 422, "invalid_request", repeated_scale_id),
+        "repeated-scores": (True, 422, "invalid_request", repeated_scores),
+        "scores-not-increasing": (True, 422, "invalid_request", scores_not_increasing),
+        "counts-off-scale": (True, 422, "invalid_request", counts_off_scale),
+        "duplicate-item": (True, 422, "invalid_request", duplicate_item),
+        "samples-above-draws": (True, 422, "invalid_request", samples_above_draws),
+    }
+    return {
+        name: {
+            "description": f"TEST ONLY. Negative case {name!r} of regime.histogram, schema 2.",
             "schema_valid": schema_valid,
             "expect": {"status": status, "code": code},
             "body": variant(change),
@@ -1039,6 +1160,19 @@ def rendered() -> dict[pathlib.Path, str]:
     )
     for name, case in invalid_regime_submissions(regime).items():
         put(f"regime-histogram-1/invalid/{name}.json", case)
+
+    regime_2 = regime_submission_2()
+    regime_2_result = regime_estimate(regime_2)
+    calls_2 = [verdict.call for verdict in regime_2_result.value.items]
+    if calls_2 != [call for _item, _scale, _counts, call in REGIME_ITEMS_2]:
+        sys.exit(f"the engine does not give the planted calls on K levels: {calls_2}")
+    put("regime-histogram-2/reference.submission.json", regime_2)
+    put(
+        "regime-histogram-2/reference.expected.json",
+        reference_document(regime_2, regime_2_result),
+    )
+    for name, case in invalid_regime_submissions_2(regime_2).items():
+        put(f"regime-histogram-2/invalid/{name}.json", case)
     put(
         "examples/job-succeeded-regime.json",
         {

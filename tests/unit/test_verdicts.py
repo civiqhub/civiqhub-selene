@@ -11,8 +11,10 @@ from hypothesis import strategies as st
 from civiqhub_selene.errors import InvalidInputError, InvalidParameterError
 from civiqhub_selene.ordinal import VoteCounts
 from civiqhub_selene.ordinal.verdicts import (
+    MIN_LEVELS,
     VERDICTS,
     Histograms,
+    LevelCounts,
     VerdictRule,
     VerdictTriangle,
     VerdictWeights,
@@ -188,3 +190,72 @@ def test_bad_settings_are_refused(settings_: dict[str, object]) -> None:
 
 def test_the_registry_declares_the_triangle() -> None:
     assert default_registry()["ordinal.verdict_triangle"].load() is VerdictTriangle
+
+
+@given(st.lists(st.integers(0, 30), min_size=5, max_size=5).filter(any))
+@settings(max_examples=300)
+def test_five_levels_place_as_the_agreement_scale(counts: list[int]) -> None:
+    assert place(LevelCounts(tuple(counts))) == place(VoteCounts(tuple(counts)))  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("levels", [2, 3, 4, 6, 7, 10])
+def test_landmarks_on_any_number_of_levels(levels: int) -> None:
+    lowest = [1] + [0] * (levels - 1)
+    highest = [0] * (levels - 1) + [1]
+    camps = [1] + [0] * (levels - 2) + [1]
+    assert place(LevelCounts(tuple(lowest))).as_tuple() == (F(1), F(0), F(0))
+    assert place(LevelCounts(tuple(highest))).as_tuple() == (F(0), F(0), F(1))
+    assert place(LevelCounts(tuple(camps))).as_tuple() == (F(0), F(1), F(0))
+    for level in range(1, levels - 1):
+        unanimity = [0] * levels
+        unanimity[level] = 3
+        polarity = F(2 * level, levels - 1) - 1
+        assert place(LevelCounts(tuple(unanimity))).as_tuple() == (
+            (1 - polarity) / 2,
+            F(0),
+            (1 + polarity) / 2,
+        )
+
+
+@given(st.integers(2, 10).flatmap(lambda k: st.lists(st.integers(0, 20), min_size=k, max_size=k)))
+@settings(max_examples=300)
+def test_a_place_on_any_scale_is_a_point_of_the_triangle(counts: list[int]) -> None:
+    if not any(counts):
+        return
+    placed = place(LevelCounts(tuple(counts))).as_tuple()
+    assert sum(placed) == 1
+    assert all(0 <= x <= 1 for x in placed)
+    mirrored = place(LevelCounts(tuple(counts[::-1]))).as_tuple()
+    assert mirrored == placed[::-1]
+
+
+def test_two_levels_stay_on_the_sides() -> None:
+    placed = place(LevelCounts((3, 1)))
+    assert placed.adopt == 0
+    assert placed.as_tuple() == (F(1, 2), F(1, 2), F(0))
+
+
+@pytest.mark.parametrize("counts", [[], [4], [1, -1, 2], [1, 1.0, 2], [True, 0, 1], "abc"])
+def test_level_counts_refuse_bad_counts(counts: object) -> None:
+    with pytest.raises(InvalidInputError):
+        LevelCounts(tuple(counts))  # type: ignore[arg-type]
+
+
+def test_straighten_refuses_too_few_levels() -> None:
+    with pytest.raises(InvalidParameterError):
+        straighten(VerdictWeights(F(1), F(0), F(0)), MIN_LEVELS - 1)
+
+
+def test_the_estimator_reads_mixed_scales() -> None:
+    data = Histograms(
+        [
+            VoteCounts((0, 0, 1, 2, 9), "five"),
+            LevelCounts((0, 1, 9), "three"),
+            LevelCounts((5, 5, 0, 0, 0, 0, 0, 0, 0, 0), "ten"),
+        ]
+    )
+    result = VerdictTriangle(draws=50, kept_samples=5).estimate(data, seed=7)
+    calls = {item.name: item.verdict for item in result.value.items}
+    assert calls == {"five": "adopt", "three": "adopt", "ten": "reject"}
+    assert LevelCounts((0, 1, 9), "three").levels == 3
+    assert "3 levels" in repr(LevelCounts((0, 1, 9), "three"))

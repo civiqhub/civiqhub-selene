@@ -47,8 +47,8 @@ def test_the_transfer_object_defaults_are_those_of_the_contract() -> None:
     assert CoclusteringSingleV1Parameters().model_dump() == make_fixtures.contract_defaults()
 
 
-def test_the_kinds_are_coclustering_single_1_and_2_and_regime_histogram_1() -> None:
-    assert kinds() == {"coclustering.single": [1, 2], "regime.histogram": [1]}
+def test_the_kinds_are_coclustering_single_1_and_2_and_regime_histogram_1_and_2() -> None:
+    assert kinds() == {"coclustering.single": [1, 2], "regime.histogram": [1, 2]}
     assert type(adapter_for("coclustering.single", 1)) is CoclusteringSingleV1
     assert type(adapter_for("coclustering.single", 2)) is CoclusteringSingleV2
     assert adapter_for("coclustering.single", 3) is None

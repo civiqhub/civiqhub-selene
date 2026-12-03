@@ -69,6 +69,8 @@ CHECKS = (
     "computation-scales",
     "refuses-invalid-regime",
     "computation-regime",
+    "refuses-invalid-regime-2",
+    "computation-regime-2",
     "explained-absence",
     "deletion",
 )
@@ -78,6 +80,7 @@ REFERENCES = {
     "coclustering-single-1": "computation",
     "coclustering-single-2": "computation-scales",
     "regime-histogram-1": "computation-regime",
+    "regime-histogram-2": "computation-regime-2",
 }
 """Each reference of the fixtures, and the check of the suite that computes and compares it."""
 

@@ -66,9 +66,10 @@ def test_the_child_process_describes_the_engine() -> None:
     ] + [
         {
             "kind": "regime.histogram",
-            "schema_version": 1,
+            "schema_version": version,
             "method": {"name": "verdict_triangle", "version": "0.1.0"},
         }
+        for version in (1, 2)
     ]
 
 

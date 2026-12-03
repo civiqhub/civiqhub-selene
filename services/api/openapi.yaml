@@ -17,7 +17,7 @@
 openapi: 3.1.1
 info:
   title: SELENE service API
-  version: 1.3.0
+  version: 1.4.0
   summary: Internal HTTP contract of the SELENE computation service.
   description: |
     The SELENE service runs computations of the open-source engine `civiqhub-selene` on a
@@ -331,6 +331,7 @@ components:
         - $ref: "#/components/schemas/CoclusteringSingleV1Submission"
         - $ref: "#/components/schemas/CoclusteringSingleV2Submission"
         - $ref: "#/components/schemas/RegimeHistogramV1Submission"
+        - $ref: "#/components/schemas/RegimeHistogramV2Submission"
     Job:
       description: A computation and its temporary outcome.
       type: object
@@ -1491,6 +1492,98 @@ components:
           minimum: 0
           maximum: 200
           default: 48
+    # Kind regime.histogram, payload schema 2 (since 1.4.0) -------------------------------
+    RegimeHistogramV2Submission:
+      description: |
+        A submission of the kind `regime.histogram`, payload schema 2, since contract
+        1.4.0: the items may be counted on different scales of 2 to 11 ordered levels,
+        as `coclustering.single` schema 2 allows. The result is
+        `selene.regime.histogram.result/1`, as for schema 1.
+      type: object
+      additionalProperties: false
+      required: [kind, schema_version, submission_key, payload]
+      properties:
+        kind:
+          type: string
+          const: regime.histogram
+        schema_version:
+          type: integer
+          const: 2
+        submission_key:
+          $ref: "#/components/schemas/SubmissionKey"
+        caller_reference:
+          $ref: "#/components/schemas/CallerReference"
+        payload:
+          $ref: "#/components/schemas/RegimeHistogramV2Input"
+    RegimeHistogramV2Input:
+      description: |
+        The histograms of votes of the items of one project, each at one revision and on
+        one of the declared `scales`: for each item, how many votes each score of its
+        scale received, in the order of the scores. No voter and no individual vote.
+        The engine reads each item on its own number of levels (`LevelCounts`): only
+        the order of the scores matters, not their values. On a scale of five scores
+        the place of an item is the place schema 1 gives. On two levels every item
+        lies on a side of the triangle: its debate weight and its polarity are tied.
+
+        The server refuses with `invalid_request` two scales with the same identifier
+        or the same scores, an item whose scale is not declared, a declared scale that
+        no item uses, an item that does not give one count per score of its scale, and,
+        as in schema 1, two items with the same identifier, an item of more than
+        9007199254740991 votes and `kept_samples` above `draws`. A snapshot without
+        items (and so without scales) is an explained absence (`no_votes`).
+      type: object
+      additionalProperties: false
+      required: [scope, scales, items, seed]
+      properties:
+        scope:
+          type: object
+          additionalProperties: false
+          required: [project]
+          properties:
+            project:
+              $ref: "#/components/schemas/OpaqueId"
+        scales:
+          description: The scales of the items, each declared once.
+          type: array
+          maxItems: 64
+          items:
+            $ref: "#/components/schemas/DeclaredScale"
+        items:
+          description: |
+            The items, each at the exact revision whose votes are counted. Identifiers
+            are unique. The result keeps this order.
+          type: array
+          maxItems: 5000
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, revision, scale, counts]
+            properties:
+              id:
+                $ref: "#/components/schemas/OpaqueId"
+              revision:
+                $ref: "#/components/schemas/OpaqueId"
+              scale:
+                description: The identifier of one of the declared `scales`.
+                $ref: "#/components/schemas/OpaqueId"
+              counts:
+                description: The votes at each score of the scale of the item, in the order of its scores.
+                type: array
+                minItems: 2
+                maxItems: 11
+                items:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+        parameters:
+          $ref: "#/components/schemas/RegimeHistogramV1Parameters"
+        seed:
+          description: |
+            Seed of the posterior draws; the draws of an item depend on the seed and on
+            its identifier and revision, not on the other items.
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
     RegimeHistogramV1Result:
       description: |
         The verdicts of the items, mapped from the engine result. It holds counts and

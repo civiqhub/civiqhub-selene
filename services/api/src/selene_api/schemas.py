@@ -43,10 +43,12 @@ __all__ = [
     "RegimeHistogramV1Input",
     "RegimeHistogramV1Parameters",
     "RegimeHistogramV1Submission",
+    "RegimeHistogramV2Input",
+    "RegimeHistogramV2Submission",
     "UnknownExposure",
 ]
 
-CONTRACT_VERSION = "1.3.0"
+CONTRACT_VERSION = "1.4.0"
 """``info.version`` of ``openapi.yaml``; the contract tests keep them equal."""
 
 PRODUCT_SCORES = (-2, -1, 0, 1, 2)
@@ -291,6 +293,45 @@ class RegimeHistogramV1Submission(_Model):
     submission_key: SubmissionKey
     caller_reference: CallerReference | None = None
     payload: RegimeHistogramV1Input
+
+    @model_validator(mode="before")
+    @classmethod
+    def _no_null_reference(cls, data: Any) -> Any:
+        if isinstance(data, dict) and data.get("caller_reference", "") is None:
+            raise ValueError("caller_reference is a text when present, never null")
+        return data
+
+
+# Kind regime.histogram, payload schema 2: each item counted on its declared scale -----
+
+
+class HistogramItemV2(_Model):
+    """One item at one revision, its scale, and its votes counted per score of that scale."""
+
+    id: OpaqueId
+    revision: OpaqueId
+    scale: OpaqueId
+    counts: Annotated[list[VoteCount], Field(min_length=2, max_length=MAX_SCALE_LEVELS)]
+
+
+class RegimeHistogramV2Input(_Model):
+    """The payload of ``regime.histogram``, schema 2. See ``openapi.yaml``."""
+
+    scope: Scope
+    scales: Annotated[list[DeclaredScale], Field(max_length=MAX_SCALES)]
+    items: Annotated[list[HistogramItemV2], Field(max_length=5_000)]
+    parameters: RegimeHistogramV1Parameters = RegimeHistogramV1Parameters()
+    seed: Annotated[StrictInt, Field(ge=0, le=MAX_JS_INTEGER)]
+
+
+class RegimeHistogramV2Submission(_Model):
+    """A submission of ``regime.histogram``, schema 2."""
+
+    kind: Literal["regime.histogram"]
+    schema_version: Annotated[StrictInt, Field(ge=2, le=2)]
+    submission_key: SubmissionKey
+    caller_reference: CallerReference | None = None
+    payload: RegimeHistogramV2Input
 
     @model_validator(mode="before")
     @classmethod

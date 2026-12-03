@@ -140,6 +140,7 @@ def test_the_exports_are_read_from_the_code() -> None:
     assert _exports("civiqhub_selene.ordinal") == [
         "SCORES",
         "Histograms",
+        "LevelCounts",
         "VerdictRule",
         "VerdictTriangle",
         "VoteCounts",
