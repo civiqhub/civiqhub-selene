@@ -117,6 +117,12 @@ src = ["src", "services/api/src", "services/api/contract", "services/api/tests",
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "N", "PT", "RUF"]
 
+[tool.ruff.lint.per-file-ignores]
+# The HCE and DREES case study is written in French: its strings keep French typography
+# (’, ×, −), its tables of codes are upper-case constants inside functions, and `l` counts
+# the item blocks, as L does in the model. Only this notebook is exempted.
+"examples/hce_drees/HCE_DREES.ipynb" = ["N806", "E741", "RUF001"]
+
 [tool.mypy]
 python_version = "3.11"
 strict = true
