@@ -15,7 +15,7 @@ Four versions move separately:
 
 | Version | Where it lives | Changes when |
 | --- | --- | --- |
-| Contract | `info.version` of `openapi.yaml`, `1.3.0`; the path prefix `/v1` is its major | the HTTP contract changes |
+| Contract | `info.version` of `openapi.yaml`, `1.4.0`; the path prefix `/v1` is its major | the HTTP contract changes |
 | Service | `version` of [`pyproject.toml`](pyproject.toml) (`selene-api`) | the server changes, for example a compatible fix |
 | Engine | `civiqhub_selene.__version__`, and the SHA-256 of the wheel the image installs | the scientific package changes |
 | Image | the digest of `ghcr.io/civiqhub/civiqhub-selene` | any of the above, or a dependency, changes |
@@ -207,6 +207,23 @@ the triangle of verdicts of the engine (`VerdictTriangle`, registered as
   the Python standard library: another processor may round them differently, so a
   reference is reproduced within the tolerances of the fixtures.
 
+## Kind `regime.histogram`, schema 2
+
+The same triangle, for items on scales of any number of ordered levels (added in 1.4.0).
+Schema 1 is unchanged.
+
+- **Scales.** `scales` declares each scale, `{id, scores}`, with 2 to 11 strictly
+  increasing scores; only their order is read, the first being the strongest
+  disagreement. `items` lists `{id, revision, scale, counts}`, with one count per score
+  of its scale, in the same order. The service also refuses (`422 invalid_request`) two
+  scales with the same identifier or the same scores, an item on an undeclared scale,
+  counts that are not one per score of the scale, and a declared scale that no item
+  uses. The normalised payload lists the scales in the order in which the items first
+  use them, so their declared order is not content.
+- **Settings, seed and result.** As in schema 1: the same bounded settings, the same
+  result `selene.regime.histogram.result/1`. A scale of five levels gives the result of
+  schema 1; a scale of two levels stays on the sides of the triangle.
+
 ## Fixtures and contract client
 
 [`contract/fixtures/v1`](contract/fixtures/v1) holds TEST ONLY vectors:
@@ -232,6 +249,9 @@ the triangle of verdicts of the engine (`VerdictTriangle`, registered as
   wait), and its expected result, reproduced under the same tolerances;
   `regime-histogram-1/no-items` is its explained absence and
   `regime-histogram-1/invalid/*` each of its refusals.
+- `regime-histogram-2/reference`: nine invented histograms on scales of 2, 3, 4, 5, 7 and
+  10 levels, every call of the triangle, and its expected result;
+  `regime-histogram-2/invalid/*` each refusal of a scale.
 - `examples/*`: a job in each state, a job of schema 2 (`job-succeeded-scales`), a job of
   `regime.histogram` (`job-succeeded-regime`) and error bodies.
 
@@ -252,7 +272,8 @@ a summary without votes, pseudonyms or memberships; `check` runs the consumer su
 v1 and exits 0 only if every check passes. When the service advertises schema 2, `check`
 also submits the survey of three scales, compares it with its reference and checks each
 refusal of a scale; when it advertises `regime.histogram`, `check` also computes its
-reference histograms and its explained absence and checks each of its refusals. Both are meant for the synthetic acceptance
+reference histograms and its explained absence and checks each of its refusals, and
+when it advertises its schema 2, the histograms on K levels and their refusals. Both are meant for the synthetic acceptance
 test of a deployment as well.
 
 ## Run the service locally
@@ -562,7 +583,7 @@ passed.
 | --- | --- | --- |
 | `selene_probe_contract_ok` | | 1 when the last completed run passed every check, 0 otherwise |
 | `selene_probe_check_passed` | `check`: the names of the suite | each check of the last completed run |
-| `selene_probe_reference_match` | `reference`: `coclustering-single-1`, `coclustering-single-2`, `regime-histogram-1` | the last computation of the reference gave its expected result, within the tolerances of the fixtures |
+| `selene_probe_reference_match` | `reference`: `coclustering-single-1`, `coclustering-single-2`, `regime-histogram-1`, `regime-histogram-2` | the last computation of the reference gave its expected result, within the tolerances of the fixtures |
 | `selene_probe_reference_info` | one per reference | `sha256:` of the bytes of its `reference.expected.json` |
 | `selene_probe_runs_total` | `outcome`: `passed`, `failed`, `busy`, `unreachable` | runs |
 | `selene_probe_duration_seconds` | | duration of the last completed run |

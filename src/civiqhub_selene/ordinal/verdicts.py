@@ -4,8 +4,9 @@
 """The triangle of verdicts: where the votes on one item stand. Standard library only.
 
 Each item gets three weights that sum to one: *reject*, *debate* and *adopt*. They come
-from the Leik dispersion of its vote counts, averaged over the four thresholds of the
-scale, then straightened so that every point of the triangle can be reached. A rule of
+from the Leik dispersion of its vote counts, averaged over the ``K - 1`` thresholds of a
+scale of ``K`` ordered levels (four on the five-score agreement scale), then straightened
+so that every point of the triangle can be reached. A rule of
 two thresholds reads a verdict from the weights; the posterior of the counts says how
 sure that verdict is.
 
@@ -13,6 +14,7 @@ The weights of an item are exact fractions. The posterior draws are floats, from
 generator seeded by the seed of the computation and the name of the item.
 """
 
+import functools
 import random
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -21,14 +23,16 @@ from typing import ClassVar, Generic, TypeVar
 
 from civiqhub_selene.errors import InvalidInputError, InvalidParameterError
 from civiqhub_selene.estimator import Estimator
-from civiqhub_selene.ordinal.counts import SCORES, VoteCounts
+from civiqhub_selene.ordinal.counts import VoteCounts
 from civiqhub_selene.types import Displayable, Unavailable, UnavailableReason, _fingerprint
 
 __all__ = [
     "INDETERMINATE",
+    "MIN_LEVELS",
     "VERDICTS",
     "Histograms",
     "ItemVerdict",
+    "LevelCounts",
     "TriangleVerdicts",
     "VerdictRule",
     "VerdictTriangle",
@@ -49,19 +53,115 @@ INDETERMINATE = ("uncertain", "waiting")
 
 NumberT = TypeVar("NumberT", Fraction, float)
 
-_THRESHOLDS = len(SCORES) - 1
-
-# The reachable region of the Leik triangle at five levels is the fan around the top of
-# the debate axis, (t, d) = (1/2, 1), over the chain of the four unanimities between the
-# notches and the five splits between two adjacent levels. Straightening sends each fan
-# triangle onto the triangle that has the same top and the matching stretch of the
-# consensus edge: unanimities keep their position, the outer splits go to the corners.
+# The reachable region of the Leik triangle at K levels is the fan around the top of the
+# debate axis, (t, d) = (1/2, 1), over the chain of the K - 2 inner unanimities, at
+# (j / (K - 1), 0), and of the K - 1 splits between two adjacent levels, at
+# ((j + 1/2) / (K - 1), 1 / (K - 1)). Straightening sends each fan triangle onto the
+# triangle that has the same top and the matching stretch of the consensus edge: every
+# chain point keeps its position along the edge, except the two outer splits, which go
+# to the corners. At five levels the chain is (1/8, 1/4), (1/4, 0), ... (7/8, 1/4).
 _TOP = (Fraction(1, 2), Fraction(1))
-_CHAIN = tuple((Fraction(k, 8), Fraction(1, 4) if k % 2 else Fraction(0)) for k in range(1, 8))
-_EDGE = tuple(
-    (Fraction(t), Fraction(0))
-    for t in (0, Fraction(1, 4), Fraction(3, 8), Fraction(1, 2), Fraction(5, 8), Fraction(3, 4), 1)
-)
+MIN_LEVELS = 2
+"""The fewest ordered levels a scale can have."""
+
+
+@functools.cache
+def _fan(levels: int) -> tuple[tuple[tuple[Fraction, Fraction], ...], tuple[Fraction, ...]]:
+    steps = 2 * (levels - 1)
+    chain = tuple(
+        (Fraction(k, steps), Fraction(2, steps) if k % 2 else Fraction(0)) for k in range(1, steps)
+    )
+    edge = tuple(
+        Fraction(0) if k == 1 else Fraction(1) if k == steps - 1 else Fraction(k, steps)
+        for k in range(1, steps)
+    )
+    return chain, edge
+
+
+@dataclass(frozen=True, repr=False)
+class LevelCounts(Displayable):
+    """The counts of votes of one item on a scale of ``K`` ordered levels, ``K >= 2``.
+
+    ``counts[k]`` is the number of votes at the ``k``-th level, from the most opposed to
+    the most favourable. The levels carry no number: only their order is read. Use it
+    for a scale other than the five-score agreement scale of
+    :class:`~civiqhub_selene.ordinal.VoteCounts`; on five levels both give the same
+    position.
+
+    Attributes:
+        counts: The ``K`` counts, in the order of the levels.
+        name: Free name of what was counted; the identifier of the item in
+            :class:`~civiqhub_selene.ordinal.verdicts.Histograms`.
+
+    Raises:
+        InvalidInputError: If there are fewer than two counts, or if a count is negative
+            or is not an integer (a boolean and a float are refused).
+    """
+
+    counts: tuple[int, ...]
+    name: str = ""
+
+    __iter__ = None  # the object is not a sequence
+
+    def __post_init__(self) -> None:
+        received = self.counts
+        if isinstance(received, (str, bytes)) or not isinstance(received, Iterable):
+            raise InvalidInputError(f"level counts are integers, got {received!r}")
+        counts = tuple(received)
+        if len(counts) < MIN_LEVELS:
+            raise InvalidInputError(
+                f"a scale has at least {MIN_LEVELS} levels, got {len(counts)}: {received!r}"
+            )
+        for count in counts:
+            if isinstance(count, bool) or not isinstance(count, int):
+                raise InvalidInputError(
+                    f"a vote count is an integer, got {count!r} in {received!r}"
+                )
+            if count < 0:
+                raise InvalidInputError(
+                    f"a vote count is not negative, got {count!r} in {received!r}"
+                )
+        if not isinstance(self.name, str):
+            raise InvalidInputError(f"the name of level counts is text, got {self.name!r}")
+        object.__setattr__(self, "counts", counts)
+
+    @property
+    def levels(self) -> int:
+        """The number of levels of the scale, ``K``."""
+        return len(self.counts)
+
+    @property
+    def total(self) -> int:
+        """The number of votes: the sum of the counts."""
+        return sum(self.counts)
+
+    @property
+    def cumulative_shares(self) -> tuple[Fraction, ...]:
+        """``K - 1`` exact fractions: the share of votes at or below each of the first
+        ``K - 1`` levels.
+
+        Raises:
+            InvalidInputError: If there is no vote.
+        """
+        total = self.total
+        if total == 0:
+            raise InvalidInputError(f"shares are undefined without a vote: {self!r}")
+        running, shares = 0, []
+        for count in self.counts[:-1]:
+            running += count
+            shares.append(Fraction(running, total))
+        return tuple(shares)
+
+    def fingerprint(self) -> str:
+        """Return a stable fingerprint of the counts and the name: 16 hexadecimal characters."""
+        return _fingerprint(["LevelCounts", self.counts, self.name])
+
+    def _describe(self) -> list[str]:
+        prefix = f"{self.name}: " if self.name else ""
+        counts = ", ".join(str(count) for count in self.counts)
+        total = self.total
+        plural = "" if total == 1 else "s"
+        return [f"LevelCounts({prefix}{counts}; {self.levels} levels; {total} vote{plural})"]
 
 
 @dataclass(frozen=True)
@@ -92,36 +192,40 @@ def _above(cumulative: Sequence[NumberT]) -> list[NumberT]:
     return [1 - share for share in cumulative]
 
 
-def _check_votes(votes: VoteCounts) -> VoteCounts:
-    if not isinstance(votes, VoteCounts):
-        raise InvalidInputError(f"the triangle reads VoteCounts, got {type(votes).__name__}")
+def _check_votes(votes: VoteCounts | LevelCounts) -> VoteCounts | LevelCounts:
+    if not isinstance(votes, (VoteCounts, LevelCounts)):
+        raise InvalidInputError(
+            f"the triangle reads VoteCounts or LevelCounts, got {type(votes).__name__}"
+        )
     return votes
 
 
-def mean_position(votes: VoteCounts) -> Fraction:
-    """The mean level of the votes, scaled to [0, 1]: 0 if all at -2, 1 if all at +2.
+def mean_position(votes: VoteCounts | LevelCounts) -> Fraction:
+    """The mean level of the votes, scaled to [0, 1]: 0 if all at the lowest level, 1 if
+    all at the highest.
 
-    With ``a[c] = 1 - f_le[c]`` the share of the votes above the threshold ``c``::
+    With ``a[c] = 1 - f_le[c]`` the share of the votes above the threshold ``c`` and
+    ``K`` levels (``K = 5`` on the agreement scale)::
 
-        t = (a[1] + a[2] + a[3] + a[4]) / 4
+        t = (a[1] + ... + a[K-1]) / (K - 1)
 
     Raises:
         InvalidInputError: If there is no vote.
     """
     above = _above(_check_votes(votes).cumulative_shares)
-    return sum(above, Fraction(0)) / _THRESHOLDS
+    return sum(above, Fraction(0)) / len(above)
 
 
-def leik_dispersion(votes: VoteCounts) -> Fraction:
+def leik_dispersion(votes: VoteCounts | LevelCounts) -> Fraction:
     """Leik's ordinal dispersion, from 0 (a unanimity) to 1 (two equal opposite camps)::
 
-        d = (2 min(a[1], 1 - a[1]) + ... + 2 min(a[4], 1 - a[4])) / 4
+        d = (2 min(a[1], 1 - a[1]) + ... + 2 min(a[K-1], 1 - a[K-1])) / (K - 1)
 
     Raises:
         InvalidInputError: If there is no vote.
     """
     above = _above(_check_votes(votes).cumulative_shares)
-    return sum((2 * min(a, 1 - a) for a in above), Fraction(0)) / _THRESHOLDS
+    return sum((2 * min(a, 1 - a) for a in above), Fraction(0)) / len(above)
 
 
 def _leik(above: Sequence[NumberT]) -> VerdictWeights[NumberT]:
@@ -133,12 +237,13 @@ def _leik(above: Sequence[NumberT]) -> VerdictWeights[NumberT]:
             adopt += 2 * a - 1
         else:
             reject += 1 - 2 * a
-    return VerdictWeights(reject / _THRESHOLDS, debate / _THRESHOLDS, adopt / _THRESHOLDS)
+    thresholds = len(above)
+    return VerdictWeights(reject / thresholds, debate / thresholds, adopt / thresholds)
 
 
-def leik_weights(votes: VoteCounts) -> VerdictWeights[Fraction]:
+def leik_weights(votes: VoteCounts | LevelCounts) -> VerdictWeights[Fraction]:
     """The weights before straightening: each threshold splits its votes between debate
-    and the camp of its majority, and the four thresholds are averaged.
+    and the camp of its majority, and the ``K - 1`` thresholds are averaged.
 
     At each threshold, ``2 min(a, 1 - a)`` goes to debate and ``|2a - 1|`` to adopt if
     ``a > 1/2``, to reject otherwise. Then ``debate`` is
@@ -164,27 +269,38 @@ def _barycentric(
     return (first, second, 1 - first - second)
 
 
-def straighten(weights: VerdictWeights[NumberT]) -> VerdictWeights[NumberT]:
+def straighten(weights: VerdictWeights[NumberT], levels: int = 5) -> VerdictWeights[NumberT]:
     """Map the reachable part of the Leik triangle onto the whole triangle.
 
-    At five levels the Leik weights never reach the four notches of the consensus edge
-    between two adjacent unanimities. This map is affine on each of the six triangles
-    of a fan around the top of the debate axis, continuous, and one to one between the
-    reachable region and the triangle: it keeps the order of the polarity and the order
-    of the debate weight along each ray from the top, keeps each unanimity at its place
-    on the consensus edge, and sends the outer splits (half at -2, half at -1; half at
-    +1, half at +2) to the corners. Exact fractions stay exact.
+    On ``K`` levels the Leik weights never reach the ``K - 1`` notches of the consensus
+    edge between two adjacent unanimities. This map is affine on each of the
+    ``2K - 4`` triangles of a fan around the top of the debate axis, continuous, and one
+    to one between the reachable region and the triangle: it keeps the order of the
+    polarity and the order of the debate weight along each ray from the top, keeps each
+    inner unanimity and inner split at its place along the consensus edge, and sends the
+    outer splits (half at the lowest level, half at the next one, and their mirror) to
+    the corners. At five levels the fan has six triangles. At two levels every point is
+    already on a side of the triangle and the map is the identity. Exact fractions stay
+    exact.
 
     Raises:
         InvalidInputError: If the weights do not sum to one.
+        InvalidParameterError: If ``levels`` is not an integer of at least two.
     """
+    if isinstance(levels, bool) or not isinstance(levels, int) or levels < MIN_LEVELS:
+        raise InvalidParameterError(
+            f"levels is an integer of at least {MIN_LEVELS}, got {levels!r}"
+        )
     total = weights.reject + weights.debate + weights.adopt
     if abs(total - 1) > 1e-9:
         raise InvalidInputError(f"the weights of a point sum to one, got {total}")
+    if levels == MIN_LEVELS:
+        return weights
+    chain, edge = _fan(levels)
     point = ((1 + weights.polarity) / 2, weights.debate)
     best: tuple[int, tuple[NumberT, NumberT, NumberT]] | None = None
-    for index in range(len(_CHAIN) - 1):
-        lam = _barycentric(point, _TOP, _CHAIN[index], _CHAIN[index + 1])
+    for index in range(len(chain) - 1):
+        lam = _barycentric(point, _TOP, chain[index], chain[index + 1])
         if best is None or min(lam) > min(best[1]):
             best = (index, lam)
     assert best is not None
@@ -193,26 +309,27 @@ def straighten(weights: VerdictWeights[NumberT]) -> VerdictWeights[NumberT]:
         top, left, right = (max(x, 0 * x) for x in (top, left, right))
         scale = top + left + right
         top, left, right = top / scale, left / scale, right / scale
-    position = left * _EDGE[index][0] + right * _EDGE[index + 1][0] + top * _TOP[0]
+    position = left * edge[index] + right * edge[index + 1] + top * _TOP[0]
     debate = top
     polarity = 2 * position - 1
     return VerdictWeights((1 - debate - polarity) / 2, debate, (1 - debate + polarity) / 2)
 
 
-def place(votes: VoteCounts) -> VerdictWeights[Fraction]:
+def place(votes: VoteCounts | LevelCounts) -> VerdictWeights[Fraction]:
     """The position of an item: the straightened Leik weights.
 
     That is :func:`~civiqhub_selene.ordinal.verdicts.straighten` of
-    :func:`~civiqhub_selene.ordinal.verdicts.leik_weights`.
+    :func:`~civiqhub_selene.ordinal.verdicts.leik_weights`, on the number of levels of
+    the counts.
 
     Raises:
         InvalidInputError: If there is no vote.
     """
-    return straighten(leik_weights(votes))
+    return straighten(leik_weights(votes), len(_check_votes(votes).counts))
 
 
 def posterior_weights(
-    votes: VoteCounts, draws: int, generator: random.Random
+    votes: VoteCounts | LevelCounts, draws: int, generator: random.Random
 ) -> list[VerdictWeights[float]]:
     """Positions drawn from the posterior of the shares, Dirichlet(N + 1/2).
 
@@ -225,6 +342,7 @@ def posterior_weights(
     if isinstance(draws, bool) or not isinstance(draws, int) or draws < 1:
         raise InvalidParameterError(f"draws is a positive integer, got {draws!r}")
     alphas = [count + 0.5 for count in _check_votes(votes).counts]
+    levels = len(alphas)
     positions = []
     for _ in range(draws):
         gammas = [generator.gammavariate(alpha, 1.0) for alpha in alphas]
@@ -233,7 +351,7 @@ def posterior_weights(
         for gamma in gammas[:-1]:
             running += gamma / total
             cumulative.append(min(running, 1.0))
-        positions.append(straighten(_leik(_above(cumulative))))
+        positions.append(straighten(_leik(_above(cumulative)), levels))
     return positions
 
 
@@ -277,24 +395,31 @@ class VerdictRule:
 class Histograms:
     """The vote counts of the items of one dataset, each named by an opaque identifier.
 
+    Items may be on scales of different numbers of levels; each is placed on its own.
+
     Attributes:
-        items: One :class:`~civiqhub_selene.ordinal.VoteCounts` per item; its ``name``
+        items: One :class:`~civiqhub_selene.ordinal.VoteCounts` or
+            :class:`~civiqhub_selene.ordinal.verdicts.LevelCounts` per item; its ``name``
             is the identifier of the item and is unique.
 
     Raises:
-        InvalidInputError: If an item is not ``VoteCounts`` or two items share a name.
+        InvalidInputError: If an item is neither ``VoteCounts`` nor ``LevelCounts``, or
+            two items share a name.
     """
 
-    items: tuple[VoteCounts, ...]
+    items: tuple[VoteCounts | LevelCounts, ...]
     lineage: tuple[str, ...] = field(default=(), compare=False)
 
-    def __init__(self, items: Iterable[VoteCounts], lineage: Iterable[str] = ()) -> None:
+    def __init__(
+        self, items: Iterable[VoteCounts | LevelCounts], lineage: Iterable[str] = ()
+    ) -> None:
         received = tuple(items)
         names = set()
         for votes in received:
-            if not isinstance(votes, VoteCounts):
+            if not isinstance(votes, (VoteCounts, LevelCounts)):
                 raise InvalidInputError(
-                    f"the items of histograms are VoteCounts, got {type(votes).__name__}"
+                    "the items of histograms are VoteCounts or LevelCounts, "
+                    f"got {type(votes).__name__}"
                 )
             if votes.name in names:
                 raise InvalidInputError(f"two items are named {votes.name!r}")
@@ -408,7 +533,7 @@ class VerdictTriangle(Estimator[Histograms, TriangleVerdicts]):
             return Unavailable(UnavailableReason.NO_VOTES, "There is no item to place.")
         return None
 
-    def _item(self, votes: VoteCounts, seed: int) -> ItemVerdict:
+    def _item(self, votes: VoteCounts | LevelCounts, seed: int) -> ItemVerdict:
         empty = tuple((verdict, 0.0) for verdict in VERDICTS)
         if votes.total == 0:
             return ItemVerdict(votes.name, 0, None, None, 0.0, empty, "waiting", ())

@@ -7,7 +7,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "selene-api"
-version = "0.2.0"
+version = "0.3.0"
 description = "HTTP service of the SELENE engine: contract v1, volatile jobs, supervised computations."
 requires-python = ">=3.11"
 license = "Apache-2.0"
