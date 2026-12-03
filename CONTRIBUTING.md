@@ -66,7 +66,7 @@ The documentation site is built from the Markdown pages under [`docs/`](docs) an
 
 ## Data
 
-Tests, vectors, examples and documentation use synthetic data only. The notebooks of `examples/` read files drawn by `examples/data/make_data.py`; [`examples/README.md`](examples/README.md) says how to run and save them. Never commit data from real participants, even anonymised, and never include such data in an issue or a pull request.
+Tests, vectors, examples and documentation use synthetic data only. The notebooks of `examples/` read files drawn by `examples/data/make_data.py`; [`examples/README.md`](examples/README.md) says how to run and save them. Never commit data from real participants, even anonymised, and never include such data in an issue or a pull request. The one exception is the case study [`examples/hce_drees/`](examples/hce_drees/README.md), which applies the models to public open data (the DREES and HCE opinion barometers, published by the DREES and on data.gouv.fr): whoever runs it downloads the files, the repository never holds them, and the notebook is saved with aggregate results only. The rule stands for everything else.
 
 ## Service contributions
 
