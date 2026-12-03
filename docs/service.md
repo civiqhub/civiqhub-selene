@@ -13,7 +13,7 @@ What the service does not do:
 - **No durable state.** A job and its result live in memory for a bounded time and are lost when the service restarts. When to compute again, how to group the changes of the votes, which result is the last valid one and what is published belong to the backend, which owns the durable tracking, the retries and the publication (TechADR-061).
 - **One model, without weights.** The kind runs the single-membership model only: the service runs neither {py:class}`~civiqhub_selene.blocks.MixedMembershipBlockModel` nor survey weights, and the contract has no field of weights.
 - **No uncertainty.** The method defines none, and the result carries none ([Reading the results: uncertainty](model/reading-results.md#uncertainty)).
-- **No other method.** The dissensus index and the collective regimes of the ordinal family are defined in the design notes of the engine and not implemented ([From the API to the formulas: what has no row](model/api-to-formulas.md#what-has-no-row)); no function chooses the shape, `select_shape` does not exist ([Choosing the shape](model/choosing-the-shape.md)); the estimation has no variational form.
+- **No other method.** The kind runs co-clustering only; the triangle of verdicts has [its own kind](#the-kind-regimehistogram). No function chooses the shape, `select_shape` does not exist ([Choosing the shape](model/choosing-the-shape.md)); the estimation has no variational form.
 
 ## From a submission to the data of the model
 
