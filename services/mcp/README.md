@@ -11,6 +11,10 @@ behind each verdict, computed in process by `civiqhub_selene` of the same commit
 - **Citable.** Every answer repeats the settings, the engine version and the fingerprint of
   the data.
 
+The configuration, the exposure behind a proxy, the data format and how to connect an
+agent are documented in [the MCP page of the documentation](../../docs/mcp.md), versioned
+with the server: a change of the server updates that page in the same pull request.
+
 Status: development (`0.1.0.dev0`). No image or registry entry is published yet.
 
 ## Tools
