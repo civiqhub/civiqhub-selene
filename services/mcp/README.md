@@ -65,6 +65,13 @@ Environment: `SELENE_MCP_TRANSPORT` (`stdio` or `http`), `SELENE_MCP_HOST` (defa
 `127.0.0.1`), `SELENE_MCP_PORT` (default `8765`), `SELENE_MCP_DATA_DIR`. The HTTP transport
 also answers `GET /healthz`.
 
+Behind a reverse proxy (the server listens on `0.0.0.0` in a container):
+
+- `SELENE_MCP_ALLOWED_HOSTS`: the public host names, comma separated. DNS rebinding
+  protection stays on and accepts loopback plus these names; any other `Host` gets 421.
+- `SELENE_MCP_TOKEN`: at least 16 characters. Every request except `GET /healthz` must then
+  carry `Authorization: Bearer <token>`, or gets 401. The token is never logged.
+
 A container image is planned (SAI-3); until it is published, run it from a checkout.
 
 ## Tests
