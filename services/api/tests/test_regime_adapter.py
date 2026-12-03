@@ -28,7 +28,7 @@ WIDE = InstanceLimits(max_voters=20_000, max_items=5_000, max_cells=2_000_000, m
 INVALID = sorted(
     path.stem
     for path in (make_fixtures.FIXTURES / "regime-histogram-1" / "invalid").glob("*.json")
-    if path.stem != "schema-version-3"
+    if path.stem != "schema-version-0"
 )
 
 

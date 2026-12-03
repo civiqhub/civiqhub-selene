@@ -711,8 +711,8 @@ def invalid_regime_submissions(base: dict[str, Any]) -> dict[str, dict[str, Any]
     def missing_seed(body: dict[str, Any]) -> None:
         del body["payload"]["seed"]
 
-    def schema_version_3(body: dict[str, Any]) -> None:
-        body["schema_version"] = 3
+    def schema_version_0(body: dict[str, Any]) -> None:
+        body["schema_version"] = 0
 
     cases: dict[str, tuple[bool, int, str, Any]] = {
         # name: (valid against the JSON schema, status, code, change)
@@ -722,7 +722,8 @@ def invalid_regime_submissions(base: dict[str, Any]) -> dict[str, dict[str, Any]
         "individual-votes": (False, 422, "invalid_request", individual_votes),
         "certainty-above-one": (False, 422, "invalid_request", certainty_above_one),
         "missing-seed": (False, 422, "invalid_request", missing_seed),
-        "schema-version-3": (False, 422, "unsupported_schema_version", schema_version_3),
+        # 0 is never a payload schema version: the case stays true when versions are added.
+        "schema-version-0": (False, 422, "unsupported_schema_version", schema_version_0),
         # Valid against the JSON schema, refused by the semantic checks of the service.
         "duplicate-item": (True, 422, "invalid_request", duplicate_item),
         "too-many-votes": (True, 422, "invalid_request", too_many_votes),
