@@ -25,11 +25,12 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -m pip install --upgrade pip
-      # mypy also checks the service, its contract client, its fixtures and its tests, and the
-      # bench.
+      # mypy also checks the service, its contract client, its fixtures and its tests, the
+      # MCP server and its tests, and the bench.
       - run: >-
-          python -m pip install -e ".[viz]" -e services/api -e bench
+          python -m pip install -e ".[viz]" -e services/api -e services/mcp -e bench
           --group lint --group services/api/pyproject.toml:lint
+          --group services/mcp/pyproject.toml:test
       - run: ruff check
       - run: ruff format --check
       - run: mypy
@@ -76,6 +77,24 @@ jobs:
       - name: Check that the fixtures are those the engine computes
         run: python services/api/contract/make_fixtures.py --check
       - run: pytest services/api/tests
+
+  # The MCP server (SAI-2.1): its tools return the numbers of the engine of this commit,
+  # refuse anything that is not an aggregate, and answer through the MCP protocol. The
+  # engine comes from this checkout; the MCP SDK is pinned in services/mcp/pyproject.toml.
+  mcp:
+    name: MCP server
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -e . -e services/mcp --group services/mcp/pyproject.toml:test
+      - run: python -m pip check
+      - run: pytest services/mcp/tests
 
   # The contract only grows (SWK-9). The reference comes from the approved base: the
   # base branch of a pull request, or the commit before a push, never from the candidate.
