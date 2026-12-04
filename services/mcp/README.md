@@ -26,17 +26,21 @@ Status: development (`0.1.0.dev0`). No digest of the image is published yet.
 | `get_verdicts` | call, verdict, position, certainty and probabilities of every item; the count of each call; filters by call, certainty and number |
 | `get_item` | one item: counts, posterior samples, and the value of each setting at which its call changes |
 | `place_histograms` | the same as `get_verdicts`, for counts the agent provides |
+| `sweep_setting` | how many items to adopt, reject, debate… for each value of one setting |
+| `compare_settings` | 1 to 12 configurations side by side: counts, items, and items that change |
 
-Settings, optional on every call (the defaults are the engine's):
+Prompts: `what_to_prioritize`, `propose_settings` (configurations for a goal, with their counts).
+
+Settings, optional on every call (the defaults are the engine's); explicit names, the notation of the method in brackets:
 
 | Setting | Engine | Default | Meaning |
 |---|---|---|---|
-| `tau` | `VerdictRule.debate_threshold` | 0.40 | an item is `debate` when its debate weight reaches `tau` |
-| `delta` | `VerdictRule.neutral_band` | 0.15 | below `tau`, `indifferent` when \|adopt - reject\| < `delta` |
+| `debate_threshold` (τ) | `VerdictRule.debate_threshold` | 0.40 | an item is `debate` when its debate weight reaches it; raise it for fewer debates |
+| `neutral_band` (δ) | `VerdictRule.neutral_band` | 0.15 | below `debate_threshold`, `indifferent` when \|adopt - reject\| is within it |
 | `min_votes` | `VerdictTriangle.min_votes` | 0 | fewer votes: `waiting` |
-| `certainty` | `VerdictTriangle.certainty` | 0.80 | share of posterior draws that must agree; below: `uncertain` |
-| `draws` | `VerdictTriangle.draws` | 400 | posterior draws (at most 5000) |
-| `seed` | `Estimator.estimate(seed=)` | 0 | seed of the draws |
+| `certainty_threshold` | `VerdictTriangle.certainty` | 0.80 | share of posterior draws that must agree; below: `uncertain` |
+| `posterior_draws` | `VerdictTriangle.draws` | 400 | posterior draws (at most 5000) |
+| `random_seed` | `Estimator.estimate(seed=)` | 0 | seed of the draws |
 
 ## Data
 

@@ -98,19 +98,23 @@ Limits: 2 to 11 levels per item, 5000 items per dataset, 5 MB per file, and two 
 | `get_verdicts` | the call, verdict, position, certainty and probabilities of every item, the count of each call; filters by call, minimum certainty and number of items |
 | `get_item` | one item: its counts, posterior samples of its position, and the value of each setting at which its call changes |
 | `place_histograms` | the same as `get_verdicts`, for at most 500 items whose counts the agent gives |
+| `sweep_setting` | for each value of one setting (`debate_threshold`, `neutral_band`, `certainty_threshold` or `min_votes`), the others fixed, how many items are to adopt, reject, debate, indifferent, uncertain and waiting, each row also as a sentence; without values, a standard grid of the setting, at most 21 values |
+| `compare_settings` | 1 to 12 full configurations side by side (`{}` is the engine defaults): for each, the count and the items of every call, a sentence, and the items whose call changes against the first configuration |
 
-The server also offers the resource `selene://pipeline`, the answer of `describe_pipeline`, and the prompt `what_to_prioritize`, which asks an agent to sort the items of a dataset into what can be decided now, what needs debate and what needs more votes.
+The server also offers the resource `selene://pipeline`, the answer of `describe_pipeline`, and two prompts: `what_to_prioritize`, which asks an agent to sort the items of a dataset into what can be decided now, what needs debate and what needs more votes, and `propose_settings`, which asks for two or three configurations that fit a goal, each with its counts and the items it moves, found with `sweep_setting` and `compare_settings` rather than guessed.
 
-Every tool that computes takes these settings, all optional; their defaults are the defaults of the engine:
+A sweep or a comparison runs the engine once per value or configuration; together they may ask for at most 500000 draws, items times `posterior_draws` summed over the runs, about half a minute. Beyond it the call is refused with what to lower.
 
-| Setting | Engine | Default | Meaning |
-| --- | --- | --- | --- |
-| `tau` | `VerdictRule.debate_threshold` | 0.40 | an item is *to debate* when its debate weight reaches `tau` |
-| `delta` | `VerdictRule.neutral_band` | 0.15 | below `tau`, *indifferent* when the polarity, adopt minus reject, is within `delta` |
-| `min_votes` | `VerdictTriangle.min_votes` | 0 | with fewer votes, the call is *waiting* |
-| `certainty` | `VerdictTriangle.certainty` | 0.80 | share of the posterior draws that must give the verdict; below it, the call is *uncertain* |
-| `draws` | `VerdictTriangle.draws` | 400 | number of posterior draws, 1 to 5000 |
-| `seed` | `seed` of `estimate` | 0 | seed of the draws; the same seed gives the same answer |
+Every tool that computes takes these settings, all optional; their defaults are the defaults of the engine. Their names say what they do, so that any model reads them; the notation of the method is given for reference. The short names of 0.1.0.dev0 (`tau`, `delta`, `certainty`, `draws`, `seed`) are not read: a configuration of `compare_settings` that carries one is refused, and every answer repeats the settings it used.
+
+| Setting | Notation | Engine | Default | Meaning | To get… |
+| --- | --- | --- | --- | --- | --- |
+| `debate_threshold` | τ | `VerdictRule.debate_threshold` | 0.40 | an item is *to debate* when its debate weight reaches it | fewer items to debate: raise it |
+| `neutral_band` | δ | `VerdictRule.neutral_band` | 0.15 | below `debate_threshold`, *indifferent* when the polarity, adopt minus reject, is within it | more items adopted or rejected: lower it |
+| `min_votes` | n_min | `VerdictTriangle.min_votes` | 0 | with fewer votes, the call is *waiting* | items with few votes held back: raise it |
+| `certainty_threshold` | p_min | `VerdictTriangle.certainty` | 0.80 | share of the posterior draws that must give the verdict; below it, the call is *uncertain* | more caution: raise it |
+| `posterior_draws` | draws | `VerdictTriangle.draws` | 400 | number of posterior draws, 1 to 5000 | more precise certainties: raise it, slower |
+| `random_seed` | seed | `seed` of `estimate` | 0 | seed of the draws; the same seed gives the same answer | a check that chance does not matter: change it |
 
 ## Connect an agent
 
