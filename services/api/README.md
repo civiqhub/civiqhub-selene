@@ -15,7 +15,7 @@ Four versions move separately:
 
 | Version | Where it lives | Changes when |
 | --- | --- | --- |
-| Contract | `info.version` of `openapi.yaml`, `1.2.0`; the path prefix `/v1` is its major | the HTTP contract changes |
+| Contract | `info.version` of `openapi.yaml`, `1.4.0`; the path prefix `/v1` is its major | the HTTP contract changes |
 | Service | `version` of [`pyproject.toml`](pyproject.toml) (`selene-api`) | the server changes, for example a compatible fix |
 | Engine | `civiqhub_selene.__version__`, and the SHA-256 of the wheel the image installs | the scientific package changes |
 | Image | the digest of `ghcr.io/civiqhub/civiqhub-selene` | any of the above, or a dependency, changes |
@@ -169,6 +169,61 @@ with the symbols and the equations of the mathematical model, how a submission o
 `coclustering.single` becomes a computation of the engine, and its result the result of
 the contract.
 
+## Kind `regime.histogram`, schema 1
+
+Where the votes on each item stand, from its histogram of votes alone (added in 1.3.0):
+the triangle of verdicts of the engine (`VerdictTriangle`, registered as
+`ordinal.verdict_triangle`). The kind `coclustering.single` is unchanged.
+
+- **Counts only.** `items` lists each item at one revision, `{id, revision, counts}`,
+  where `counts` is the number of votes at the scores -2, -1, 0, +1 and +2, in this
+  order. There is no voter and no individual vote: the snapshot is a set of histograms.
+  Identifiers are opaque and unique. The service refuses two items with the same
+  identifier, an item whose counts add up to more than 2^53 - 1 votes and `kept_samples`
+  above `draws` (`422 invalid_request`, with the path of the faulty field), and more
+  items than `max_items` (`422 limit_exceeded`). A snapshot without items is an
+  explained absence (`no_votes`), not an error.
+- **Settings and seed.** `parameters` are bounded and default to the engine defaults
+  (the contract tests keep them equal): `debate_threshold` (0.40) and `neutral_band`
+  (0.15), the rule that reads a verdict from a place; `certainty` (0.80), from which a
+  verdict is called rather than `uncertain`; `min_votes` (0), below which an item is
+  `waiting`; `draws` (400, at most 2000), the posterior positions behind the certainty;
+  `kept_samples` (48, at most 200), how many of them each item returns. `seed` is
+  required. `max_work` does not apply to this kind: `max_items`, `draws` and the timeout
+  bound it. The engine names each item `<id>/<revision>` and seeds its draws with the
+  seed and that name: the draws of an item do not depend on the other items or on their
+  order, and a new revision gets draws of its own.
+- **Result.** `selene.regime.histogram.result/1`: the provenance of the engine, as for
+  `coclustering.single`, and the value. `items` keeps the order of the submission; each
+  gives `id`, `revision`, `votes`, `weights` (`{reject, debate, adopt}`, the exact
+  weights of the engine as numbers, summing to one; null without a vote), `verdict`
+  (`debate`, `adopt`, `reject` or `indifferent`; null without a vote), `certainty` (the
+  share of the draws that agree with the verdict), `probabilities` (the share of the
+  draws per verdict), `call` (the verdict when its certainty reaches `certainty`,
+  `uncertain` otherwise, `waiting` below `min_votes` or without a vote) and `samples`
+  (the first `kept_samples` draws, `[reject, debate, adopt]` rounded to three decimals).
+  `summary` counts the items of each call. The same histograms, settings, seed and
+  engine wheel give the same result. The posterior draws are floats of the generator of
+  the Python standard library: another processor may round them differently, so a
+  reference is reproduced within the tolerances of the fixtures.
+
+## Kind `regime.histogram`, schema 2
+
+The same triangle, for items on scales of any number of ordered levels (added in 1.4.0).
+Schema 1 is unchanged.
+
+- **Scales.** `scales` declares each scale, `{id, scores}`, with 2 to 11 strictly
+  increasing scores; only their order is read, the first being the strongest
+  disagreement. `items` lists `{id, revision, scale, counts}`, with one count per score
+  of its scale, in the same order. The service also refuses (`422 invalid_request`) two
+  scales with the same identifier or the same scores, an item on an undeclared scale,
+  counts that are not one per score of the scale, and a declared scale that no item
+  uses. The normalised payload lists the scales in the order in which the items first
+  use them, so their declared order is not content.
+- **Settings, seed and result.** As in schema 1: the same bounded settings, the same
+  result `selene.regime.histogram.result/1`. A scale of five levels gives the result of
+  schema 1; a scale of two levels stays on the sides of the triangle.
+
 ## Fixtures and contract client
 
 [`contract/fixtures/v1`](contract/fixtures/v1) holds TEST ONLY vectors:
@@ -189,8 +244,16 @@ the contract.
   scales (yes or no, four answers, five scores), two planted groups and blocks, and its
   expected result, reproduced under the same tolerances.
 - `coclustering-single-2/invalid/*`: each refusal of a scale, as for schema 1.
-- `examples/*`: a job in each state, a job of schema 2 (`job-succeeded-scales`) and error
-  bodies.
+- `regime-histogram-1/reference`: seven invented histograms, one per call of the triangle
+  of verdicts (with `min_votes` 5, an item of three votes and an item without a vote
+  wait), and its expected result, reproduced under the same tolerances;
+  `regime-histogram-1/no-items` is its explained absence and
+  `regime-histogram-1/invalid/*` each of its refusals.
+- `regime-histogram-2/reference`: nine invented histograms on scales of 2, 3, 4, 5, 7 and
+  10 levels, every call of the triangle, and its expected result;
+  `regime-histogram-2/invalid/*` each refusal of a scale.
+- `examples/*`: a job in each state, a job of schema 2 (`job-succeeded-scales`), a job of
+  `regime.histogram` (`job-succeeded-regime`) and error bodies.
 
 [`contract/make_fixtures.py`](contract/make_fixtures.py) writes them from the engine and
 `openapi.yaml`, without the service; `--check` fails when they are stale. A change of the
@@ -208,7 +271,9 @@ python services/api/contract/selene_contract.py check --url https://HOST:8443 --
 a summary without votes, pseudonyms or memberships; `check` runs the consumer suite of
 v1 and exits 0 only if every check passes. When the service advertises schema 2, `check`
 also submits the survey of three scales, compares it with its reference and checks each
-refusal of a scale. Both are meant for the synthetic acceptance
+refusal of a scale; when it advertises `regime.histogram`, `check` also computes its
+reference histograms and its explained absence and checks each of its refusals, and
+when it advertises its schema 2, the histograms on K levels and their refusals. Both are meant for the synthetic acceptance
 test of a deployment as well.
 
 ## Run the service locally
@@ -518,7 +583,7 @@ passed.
 | --- | --- | --- |
 | `selene_probe_contract_ok` | | 1 when the last completed run passed every check, 0 otherwise |
 | `selene_probe_check_passed` | `check`: the names of the suite | each check of the last completed run |
-| `selene_probe_reference_match` | `reference`: `coclustering-single-1`, `coclustering-single-2` | the last computation of the reference gave its expected result, within the tolerances of the fixtures |
+| `selene_probe_reference_match` | `reference`: `coclustering-single-1`, `coclustering-single-2`, `regime-histogram-1`, `regime-histogram-2` | the last computation of the reference gave its expected result, within the tolerances of the fixtures |
 | `selene_probe_reference_info` | one per reference | `sha256:` of the bytes of its `reference.expected.json` |
 | `selene_probe_runs_total` | `outcome`: `passed`, `failed`, `busy`, `unreachable` | runs |
 | `selene_probe_duration_seconds` | | duration of the last completed run |

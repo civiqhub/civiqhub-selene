@@ -11,12 +11,18 @@ from collections.abc import Mapping
 
 from selene_api.adapters.base import Adapter, InstanceLimits, PreparedTask
 from selene_api.adapters.coclustering_single import CoclusteringSingleV1, CoclusteringSingleV2
+from selene_api.adapters.regime_histogram import RegimeHistogramV1, RegimeHistogramV2
 
 __all__ = ["ADAPTERS", "Adapter", "InstanceLimits", "PreparedTask", "adapter_for", "kinds"]
 
 ADAPTERS: Mapping[tuple[str, int], Adapter] = {
     (adapter.kind, adapter.schema_version): adapter
-    for adapter in (CoclusteringSingleV1(), CoclusteringSingleV2())
+    for adapter in (
+        CoclusteringSingleV1(),
+        CoclusteringSingleV2(),
+        RegimeHistogramV1(),
+        RegimeHistogramV2(),
+    )
 }
 
 

@@ -62,14 +62,17 @@ The documentation site is built from the Markdown pages under [`docs/`](docs) an
 - a public module declares its `__all__` and has a page in the reference;
 - every Python block of `README.md` and of the pages runs, and prints the output the page shows;
 - the site builds without a warning.
+- the page [`docs/mcp.md`](docs/mcp.md) documents every tool, resource, prompt, setting and `SELENE_MCP_*` variable of the MCP server.
 
 ## Data
 
-Tests, vectors, examples and documentation use synthetic data only. The notebooks of `examples/` read files drawn by `examples/data/make_data.py`; [`examples/README.md`](examples/README.md) says how to run and save them. Never commit data from real participants, even anonymised, and never include such data in an issue or a pull request.
+Tests, vectors, examples and documentation use synthetic data only. The notebooks of `examples/` read files drawn by `examples/data/make_data.py`; [`examples/README.md`](examples/README.md) says how to run and save them. Never commit data from real participants, even anonymised, and never include such data in an issue or a pull request. The one exception is the case study [`examples/hce_drees/`](examples/hce_drees/README.md), which applies the models to public open data (the DREES and HCE opinion barometers, published by the DREES and on data.gouv.fr): whoever runs it downloads the files, the repository never holds them, and the notebook is saved with aggregate results only. The rule stands for everything else.
 
 ## Service contributions
 
 The service under `services/api` adapts HTTP requests to the engine; it does not compute anything itself. A change to its schemas updates [`services/api/openapi.yaml`](services/api/openapi.yaml), the fixtures (`python services/api/contract/make_fixtures.py`) and the contract tests in the same pull request, and follows the compatibility policy of [`services/api/README.md`](services/api/README.md): `/v1` only grows.
+
+The MCP server under `services/mcp` exposes the engine to agents. Its documentation, [`docs/mcp.md`](docs/mcp.md), is versioned with it: a change to a tool, a setting, a variable, a default, a limit or the way to run or expose it updates that page, [`services/mcp/README.md`](services/mcp/README.md) and the changelog in the same pull request.
 
 ## Development workflow
 

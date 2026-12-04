@@ -130,7 +130,7 @@ jobs:
             echo "| | |"
             echo "| --- | --- |"
             echo "| Image | \`$IMAGE@$DIGEST\` |"
-            echo "| Readable tag (never a pin) | \`sha-$COMMIT\` |"
+            echo "| Readable tags (never a pin) | \`sha-$COMMIT\`, \`latest\` |"
             echo "| Commit | \`$COMMIT\` |"
             echo "| ci run | $CI_RUN_ID, attempt $CI_RUN_ATTEMPT |"
             echo "| Contract / service / engine | $CONTRACT / $SERVICE / $ENGINE |"
@@ -288,8 +288,149 @@ jobs:
             echo "| | |"
             echo "| --- | --- |"
             echo "| Image (private package) | \`$BENCH_IMAGE@$DIGEST\` |"
-            echo "| Readable tag (never a pin) | \`sha-$COMMIT\` |"
+            echo "| Readable tags (never a pin) | \`sha-$COMMIT\`, \`latest\` |"
             echo "| Commit | \`$COMMIT\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # selene-mcp (SAI-3): the archive the `mcp-image` job of the same ci run built, smoke tested
+  # and scanned, pushed by digest to its own PUBLIC package, signed and attested: the open
+  # source MCP server that anyone can run. It is not announced; a deployment pins its digest.
+  publish-mcp:
+    name: publish the tested MCP server image
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_branch == 'main'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment:
+      name: ghcr
+      url: https://github.com/civiqhub/civiqhub-selene/pkgs/container/selene-mcp
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      MCP_IMAGE: ghcr.io/civiqhub/selene-mcp
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check that the commit is on main
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$COMMIT" FETCH_HEAD
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: selene-mcp-image
+          path: dist/mcp/
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - id: check
+        name: Check that the artifact is the MCP server image of this commit
+        run: |
+          python3 - "$COMMIT" "$GITHUB_OUTPUT" <<'PYTHON'
+          import hashlib, json, re, sys, tarfile
+          commit, output = sys.argv[1:]
+          meta = json.load(open("dist/mcp/image-metadata.json", encoding="utf-8"))
+          digest = meta["image_digest"]
+          assert re.fullmatch(r"sha256:[0-9a-f]{64}", digest), "malformed digest"
+          assert meta["commit"] == commit, "the artifact is not of this commit"
+          archive = "dist/mcp/selene-mcp.oci.tar"
+          with open(archive, "rb") as data:
+              assert hashlib.file_digest(data, "sha256").hexdigest() == meta["archive"]["sha256"]
+          with tarfile.open(archive) as oci:
+              index = json.load(oci.extractfile("index.json"))
+          assert [m["digest"] for m in index["manifests"]] == [digest], "index is not the image"
+          with open(output, "a", encoding="utf-8") as out:
+              out.write(f"digest={digest}\n")
+              out.write(f"server={meta['server']['version']}\n")
+              out.write(f"engine={meta['engine']['version']}\n")
+          PYTHON
+      - id: push
+        name: Push the OCI archive by digest, without rebuilding it
+        env:
+          DIGEST: ${{ steps.check.outputs.digest }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          skopeo copy --all --preserve-digests --retry-times 3 \
+            oci-archive:dist/mcp/selene-mcp.oci.tar "docker://$MCP_IMAGE:sha-$COMMIT"
+          published="sha256:$(skopeo inspect --raw "docker://$MCP_IMAGE:sha-$COMMIT" | sha256sum | cut -d' ' -f1)"
+          if [ "$published" != "$DIGEST" ]; then
+            echo "::error::the registry holds $published, not the tested image $DIGEST"
+            exit 1
+          fi
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the digest (keyless, identity of this workflow)
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          cosign sign --yes \
+            -a "commit=$COMMIT" -a "ci_run=$CI_RUN_ID/$CI_RUN_ATTEMPT" \
+            "$MCP_IMAGE@$DIGEST"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.MCP_IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ env.MCP_IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          sbom-path: dist/mcp/selene-mcp.cdx.json
+          push-to-registry: true
+      - name: Verify the signature as a consumer would
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          IDENTITY: https://github.com/${{ github.workflow_ref }}
+        run: |
+          cosign verify "$MCP_IMAGE@$DIGEST" \
+            --certificate-identity "$IDENTITY" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+      # The moving tag `latest` follows the last image of main, only once its digest is signed,
+      # attested and verified above. A deployment that follows it resolves the tag to a digest and
+      # verifies that digest's signature before running it; a pin never names the tag.
+      - name: Move the tag latest to the verified digest
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          skopeo copy --all --preserve-digests --retry-times 3 \
+            "docker://$MCP_IMAGE@$DIGEST" "docker://$MCP_IMAGE:latest"
+          moved="sha256:$(skopeo inspect --raw "docker://$MCP_IMAGE:latest" | sha256sum | cut -d' ' -f1)"
+          if [ "$moved" != "$DIGEST" ]; then
+            echo "::error::latest names $moved, not the verified image $DIGEST"
+            exit 1
+          fi
+      # A package first pushed from a public repository is public, which this one must be:
+      # anyone pulls it without a credential. Any other visibility is reported, not hidden.
+      - name: Check that the package is public
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state="$(gh api orgs/civiqhub/packages/container/selene-mcp --jq .visibility 2>/dev/null || echo unknown)"
+          if [ "$state" != "public" ]; then
+            echo "::warning::ghcr.io/civiqhub/selene-mcp is '$state': an owner makes it public in Package settings, Change visibility."
+          fi
+      - name: Summary
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          SERVER: ${{ steps.check.outputs.server }}
+          ENGINE: ${{ steps.check.outputs.engine }}
+        run: |
+          {
+            echo "### selene-mcp image"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Image (public package) | \`$MCP_IMAGE@$DIGEST\` |"
+            echo "| Readable tags (never a pin) | \`sha-$COMMIT\`, \`latest\` |"
+            echo "| Commit | \`$COMMIT\` |"
+            echo "| Server / engine | $SERVER / $ENGINE |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # The event of a published candidate, sent only after every step above succeeded. The

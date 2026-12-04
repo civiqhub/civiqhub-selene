@@ -56,6 +56,7 @@ viz = ["civiqhub-selene[blocks]", "networkx>=3.4", "matplotlib>=3.9"]
 [project.entry-points."civiqhub_selene.estimators"]
 "coclustering.single" = "civiqhub_selene.blocks.single:LatentBlockModel"
 "coclustering.mixed" = "civiqhub_selene.blocks.mixed:MixedMembershipBlockModel"
+"ordinal.verdict_triangle" = "civiqhub_selene.ordinal.verdicts:VerdictTriangle"
 
 [project.urls]
 Homepage = "https://civiqhub.com"
@@ -111,10 +112,16 @@ markers = [
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-src = ["src", "services/api/src", "services/api/contract", "services/api/tests", "services/api/image_tests", "tests", "bench/src", "bench/tests"]
+src = ["src", "services/api/src", "services/api/contract", "services/api/tests", "services/api/image_tests", "services/mcp/src", "services/mcp/tests", "tests", "bench/src", "bench/tests"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "N", "PT", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# The HCE and DREES case study is written in French: its strings keep French typography
+# (’, ×, −), its tables of codes are upper-case constants inside functions, and `l` counts
+# the item blocks, as L does in the model. Only this notebook is exempted.
+"examples/hce_drees/HCE_DREES.ipynb" = ["N806", "E741", "RUF001"]
 
 [tool.mypy]
 python_version = "3.11"
@@ -125,6 +132,8 @@ files = [
   "services/api/contract",
   "services/api/tests",
   "services/api/image_tests",
+  "services/mcp/src",
+  "services/mcp/tests",
   "tests",
   "bench/src",
   "bench/tests",
@@ -138,6 +147,8 @@ mypy_path = [
   "services/api/contract",
   "services/api/tests",
   "services/api/image_tests",
+  "services/mcp/src",
+  "services/mcp/tests",
   "bench/src",
   "bench/tests",
 ]

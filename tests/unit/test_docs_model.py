@@ -137,7 +137,15 @@ _LISTED_IN_PART = {
 
 def test_the_exports_are_read_from_the_code() -> None:
     assert "LatentBlockModel" in _exports("civiqhub_selene.blocks")
-    assert _exports("civiqhub_selene.ordinal") == ["SCORES", "VoteCounts"]
+    assert _exports("civiqhub_selene.ordinal") == [
+        "SCORES",
+        "Histograms",
+        "LevelCounts",
+        "VerdictRule",
+        "VerdictTriangle",
+        "VoteCounts",
+        "place",
+    ]
 
 
 @pytest.mark.parametrize("module", _LISTED_IN_FULL)

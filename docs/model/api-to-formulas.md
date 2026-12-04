@@ -106,6 +106,11 @@ The memberships, the roles and the posterior of the profiles of a mixed result a
 | --- | --- | --- | --- | --- |
 | {py:data}`~civiqhub_selene.ordinal.SCORES` | The five scores, from $-2$ to $+2$: a scale with $K = 5$ | — | [The ordinal family: the five counts](ordinal.md#the-five-counts) | `ordinal/counts.py:20` |
 | {py:class}`~civiqhub_selene.ordinal.VoteCounts` | $N_k$, $n$, $f_k$, $f_{\leq k}$, for one item or one co-cluster | The data {eq}`eq-data-counts`; The ordinal family {eq}`eq-ordinal-shares`, {eq}`eq-ordinal-cumulative` | [The ordinal family](ordinal.md) | `ordinal/counts.py:34-161` |
+| {py:class}`~civiqhub_selene.ordinal.LevelCounts` | $N_1, \dots, N_K$, $n$, $f_{\leq k}$ on a scale of $K \geq 2$ ordered levels | The ordinal family {eq}`eq-ordinal-above` | [The ordinal family: the triangle of verdicts](ordinal.md#the-triangle-of-verdicts) | `ordinal/verdicts.py` |
+| {py:func}`~civiqhub_selene.ordinal.place` | $a_c$, $t$, $d$, $w_{\mathrm{r}}$, $w_{\mathrm{d}}$, $w_{\mathrm{a}}$, straightened | The ordinal family {eq}`eq-ordinal-above`, {eq}`eq-ordinal-leik-weights` | [The ordinal family: the triangle of verdicts](ordinal.md#the-triangle-of-verdicts) | `ordinal/verdicts.py` |
+| {py:class}`~civiqhub_selene.ordinal.VerdictRule` | $\tau_{\mathrm{v}}$, $\delta_{\mathrm{v}}$ | The ordinal family {eq}`eq-ordinal-verdict` | [The ordinal family: the triangle of verdicts](ordinal.md#the-triangle-of-verdicts) | `ordinal/verdicts.py` |
+| {py:class}`~civiqhub_selene.ordinal.VerdictTriangle` | $\gamma_{\mathrm{v}}$, the posterior draws | The ordinal family {eq}`eq-ordinal-posterior`, {eq}`eq-ordinal-verdict` | [The ordinal family: the triangle of verdicts](ordinal.md#the-triangle-of-verdicts) | `ordinal/verdicts.py` |
+| {py:class}`~civiqhub_selene.ordinal.Histograms` | $N_k$ of every item of a dataset | — | [The ordinal family: the triangle of verdicts](ordinal.md#the-triangle-of-verdicts) | `ordinal/verdicts.py` |
 
 ## `civiqhub_selene.viz`
 
@@ -124,4 +129,4 @@ The other figures of `civiqhub_selene.viz` are described in the reference of the
 
 ## What has no row
 
-No public name computes the dissensus index or the collective regime of the ordinal family, and none chooses the shape of a block model: these have no row because the engine holds no such name.
+No public name chooses the shape of a block model: it has no row because the engine holds no such name.

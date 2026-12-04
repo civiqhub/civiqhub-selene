@@ -29,6 +29,9 @@ INVALID_SCALES = sorted(
     path.stem
     for path in (make_fixtures.FIXTURES / "coclustering-single-2" / "invalid").glob("*.json")
 )
+INVALID_REGIME = sorted(
+    path.stem for path in (make_fixtures.FIXTURES / "regime-histogram-1" / "invalid").glob("*.json")
+)
 SECURED = [
     ("GET", "/v1/service"),
     ("POST", "/v1/jobs"),
@@ -169,7 +172,12 @@ def test_the_service_describes_itself(tmp_path: pathlib.Path, schema_validator: 
                 "kind": "coclustering.single",
                 "schema_versions": [1, 2],
                 "method": {"name": "latent_block_model", "version": "0.1.0"},
-            }
+            },
+            {
+                "kind": "regime.histogram",
+                "schema_versions": [1, 2],
+                "method": {"name": "verdict_triangle", "version": "0.1.0"},
+            },
         ]
         assert info["limits"]["max_voters"] == 2000
         assert info["capacity"] == {"slots": 1, "running": 0, "accepting": True}
@@ -275,6 +283,55 @@ def test_a_survey_on_three_scales_from_submission_to_result(
     run_with(tmp_path, scenario)
 
 
+@pytest.mark.parametrize("name", INVALID_REGIME)
+def test_each_refusal_of_histograms_is_answered_as_the_contract_says(
+    tmp_path: pathlib.Path, read_fixture: Reader, name: str
+) -> None:
+    case = read_fixture(f"regime-histogram-1/invalid/{name}.json")
+
+    async def scenario(client: httpx.AsyncClient) -> None:
+        answer = await client.post("/v1/jobs", headers=AUTH, json=case["body"])
+        assert answer.status_code == case["expect"]["status"]
+        assert answer.json()["error"]["code"] == case["expect"]["code"]
+        assert answer.json()["error"]["retryable"] is False
+        assert "itm-adopt" not in answer.text
+
+    run_with(tmp_path, scenario, FakeRunner())
+
+
+def test_histograms_from_submission_to_verdicts(
+    tmp_path: pathlib.Path, schema_validator: Validator, read_fixture: Reader
+) -> None:
+    expected = read_fixture("regime-histogram-1/reference.expected.json")
+    absence = read_fixture("regime-histogram-1/no-items.expected.json")
+    body = make_fixtures.regime_submission()
+
+    async def scenario(client: httpx.AsyncClient) -> None:
+        answer = await client.post("/v1/jobs", headers=AUTH, json=body)
+        assert answer.status_code == 202
+        job = answer.json()
+        schema_validator("Job").validate(job)
+        assert (job["kind"], job["schema_version"]) == ("regime.histogram", 1)
+        assert job["content_fingerprint"] == expected["content_fingerprint"]
+        done = await finished(client, job["id"])
+        schema_validator("Job").validate(done)
+        selene_contract.check_job(done)
+        assert selene_contract.compare_with_reference(done, expected) == []
+        result = done["result"]
+        assert result["schema"] == "selene.regime.histogram.result/1"
+        assert [item["id"] for item in result["value"]["items"]] == [
+            item["id"] for item in body["payload"]["items"]
+        ]
+
+        empty = make_fixtures.no_items_submission()
+        answer = await client.post("/v1/jobs", headers=AUTH, json=empty)
+        done = await finished(client, answer.json()["id"])
+        assert done["state"] == "succeeded"
+        assert selene_contract.compare_with_reference(done, absence) == []
+
+    run_with(tmp_path, scenario)
+
+
 def test_busy_answers_503_with_retry_after_and_the_api_stays_responsive(
     tmp_path: pathlib.Path,
 ) -> None:
@@ -332,3 +389,27 @@ def test_the_start_up_check_refuses_another_engine(tmp_path: pathlib.Path) -> No
     with pytest.raises(RuntimeError, match="another engine version"):
         asyncio.run(service.start())
     assert service.phase == "starting"
+
+
+def test_histograms_on_k_levels_from_submission_to_verdicts(
+    tmp_path: pathlib.Path, schema_validator: Validator, read_fixture: Reader
+) -> None:
+    expected = read_fixture("regime-histogram-2/reference.expected.json")
+    refused = read_fixture("regime-histogram-2/invalid/unknown-scale.json")
+    body = make_fixtures.regime_submission_2()
+
+    async def scenario(client: httpx.AsyncClient) -> None:
+        answer = await client.post("/v1/jobs", headers=AUTH, json=refused["body"])
+        assert (answer.status_code, answer.json()["error"]["code"]) == (422, "invalid_request")
+        answer = await client.post("/v1/jobs", headers=AUTH, json=body)
+        assert answer.status_code == 202
+        job = answer.json()
+        assert (job["kind"], job["schema_version"]) == ("regime.histogram", 2)
+        assert job["content_fingerprint"] == expected["content_fingerprint"]
+        done = await finished(client, job["id"])
+        schema_validator("Job").validate(done)
+        selene_contract.check_job(done)
+        assert selene_contract.compare_with_reference(done, expected) == []
+        assert done["result"]["schema"] == "selene.regime.histogram.result/1"
+
+    run_with(tmp_path, scenario)

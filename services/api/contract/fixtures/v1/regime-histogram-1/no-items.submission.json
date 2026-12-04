@@ -1,0 +1,12 @@
+{
+  "kind": "regime.histogram",
+  "schema_version": 1,
+  "submission_key": "test-only:no-items:0001",
+  "payload": {
+    "scope": {
+      "project": "prj-test-only"
+    },
+    "items": [],
+    "seed": 0
+  }
+}

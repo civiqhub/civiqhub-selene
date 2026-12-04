@@ -144,14 +144,20 @@ def test_every_job_field_is_always_present(openapi: dict[str, Any]) -> None:
     assert set(job["required"]) == set(job["properties"])
 
 
-def test_the_supported_submissions_are_coclustering_single_1_and_2(
+def test_the_supported_submissions_are_coclustering_single_1_and_2_and_regime_histogram_1_and_2(
     openapi: dict[str, Any],
 ) -> None:
     branches = openapi["components"]["schemas"]["JobSubmission"]["oneOf"]
     assert branches == [
         {"$ref": "#/components/schemas/CoclusteringSingleV1Submission"},
         {"$ref": "#/components/schemas/CoclusteringSingleV2Submission"},
+        {"$ref": "#/components/schemas/RegimeHistogramV1Submission"},
+        {"$ref": "#/components/schemas/RegimeHistogramV2Submission"},
     ]
+    for version in (1, 2):
+        regime = openapi["components"]["schemas"][f"RegimeHistogramV{version}Submission"]
+        assert regime["properties"]["kind"]["const"] == "regime.histogram"
+        assert regime["properties"]["schema_version"]["const"] == version
     for version in (1, 2):
         submission = openapi["components"]["schemas"][f"CoclusteringSingleV{version}Submission"]
         assert submission["properties"]["kind"]["const"] == "coclustering.single"
@@ -161,7 +167,10 @@ def test_the_supported_submissions_are_coclustering_single_1_and_2(
         {"$ref": "#/components/schemas/CoclusteringSingleV1Result"},
         {"type": "null"},
     ]
-    assert results[2] == {"$ref": "#/components/schemas/CoclusteringSingleV2Result"}
+    assert results[2:] == [
+        {"$ref": "#/components/schemas/CoclusteringSingleV2Result"},
+        {"$ref": "#/components/schemas/RegimeHistogramV1Result"},
+    ]
 
 
 def test_the_parameters_of_schema_2_extend_those_of_schema_1(openapi: dict[str, Any]) -> None:
@@ -174,6 +183,47 @@ def test_the_parameters_of_schema_2_extend_those_of_schema_1(openapi: dict[str, 
     thresholds = second["thresholds"]["properties"]
     assert thresholds["axis"]["default"] == "auto"
     assert thresholds["mode"]["default"] == "fixed"
+
+
+def test_the_histograms_are_counts_only(openapi: dict[str, Any]) -> None:
+    schemas = openapi["components"]["schemas"]
+    for name in ("RegimeHistogramV1Submission", "RegimeHistogramV1Input"):
+        assert schemas[name]["additionalProperties"] is False
+    payload = schemas["RegimeHistogramV1Input"]["properties"]
+    assert set(payload) == {"scope", "items", "parameters", "seed"}
+    item = payload["items"]["items"]
+    assert item["additionalProperties"] is False
+    assert set(item["properties"]) == {"id", "revision", "counts"}
+    counts = item["properties"]["counts"]
+    assert (counts["minItems"], counts["maxItems"]) == (5, 5)
+    assert (counts["items"]["minimum"], counts["items"]["maximum"]) == (0, 2**53 - 1)
+    assert payload["seed"]["maximum"] == 2**53 - 1
+
+
+def test_every_setting_of_the_histograms_is_bounded_with_a_default(
+    openapi: dict[str, Any],
+) -> None:
+    parameters = openapi["components"]["schemas"]["RegimeHistogramV1Parameters"]
+    assert parameters["additionalProperties"] is False
+    for name, spec in parameters["properties"].items():
+        assert "default" in spec, name
+        assert "minimum" in spec, name
+        assert "maximum" in spec, name
+
+
+def test_the_result_of_the_histograms_is_versioned_and_tolerant(openapi: dict[str, Any]) -> None:
+    schemas = openapi["components"]["schemas"]
+    result = schemas["RegimeHistogramV1Result"]
+    assert result["properties"]["schema"]["const"] == "selene.regime.histogram.result/1"
+    reasons = result["properties"]["unavailable"]["properties"]["reason"]["enum"]
+    assert reasons == ["no_votes", "not_enough_data", "unsupported_input"]
+    for name in ("RegimeHistogramV1Result", "VerdictsValue", "VerdictWeights"):
+        assert schemas[name].get("additionalProperties", True) is not False, name
+    item = schemas["VerdictsValue"]["properties"]["items"]["items"]
+    calls = item["properties"]["call"]["enum"]
+    assert calls == ["debate", "adopt", "reject", "indifferent", "uncertain", "waiting"]
+    assert set(schemas["VerdictsValue"]["properties"]["summary"]["required"]) == set(calls)
+    assert schemas["Verdict"]["enum"] == calls[:4]
 
 
 def test_the_product_scale_is_minus_two_to_plus_two(openapi: dict[str, Any]) -> None:

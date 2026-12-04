@@ -181,7 +181,7 @@ class TestBuildInfo:
     def test_the_versions_stay_apart(self) -> None:
         versions = Versions.current(BuildInfo())
         assert versions.contract == CONTRACT_VERSION
-        assert versions.service == "0.1.0"
+        assert versions.service == "0.3.0"
         assert set(versions.of_job()) == {"service_version", "contract_version", "engine_version"}
 
 

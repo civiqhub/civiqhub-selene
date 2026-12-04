@@ -31,7 +31,9 @@ This builds the documentation of the code you have, as one site without versions
 | `_static/fonts/` | Bricolage Grotesque (OFL 1.1) and `OFL.txt` |
 | `_static/civiqhub-logo-light.svg`, `_static/civiqhub-logo-dark.svg`, `_static/civiqhub-symbol-light.svg`, `_static/civiqhub-symbol-dark.svg` | The CiviqHub wordmark and symbol, light and dark |
 | `_static/logo.svg`, `_static/favicon.ico` | Former glyph and ICO, unused until NOTICE is updated |
-| `index.md` | The home page and the table of contents of the site |
+| `index.md` | The home page and the table of contents of the site: four sections, *Décider ensemble*, *Comprendre les groupes*, *Référence* and *Projet*. A page with children (`verdicts/index.md`, `model/index.md`) holds their table of contents |
+| `verdicts/` | The triangle of verdicts, the measure of dissensus, the rule, the certainty and the scales: pages written by hand, first in the guide |
+| `_figures/verdicts.py`, `_static/verdicts/` | The script that draws the figures of `verdicts/` from the engine, on synthetic votes, and the figures it writes, each in a light and a dark version. Run `python docs/_figures/verdicts.py` with the `viz` extra after a change of the engine or of a figure, and commit the figures |
 | `getting-started.md`, `scales.md`, `service.md`, `library-map.md`, `architecture.md`, `examples.md` | The guide: pages written by hand. `examples.md` presents the notebooks of `examples/`, which live outside the site |
 | `model/` | The mathematical model: the formulas the code computes, in one notation (`model/notation.md`); see [Write a page of the mathematical model](#write-a-page-of-the-mathematical-model) |
 | `reference/` | The reference: one page per public module, generated from the docstrings |
@@ -216,7 +218,7 @@ A release needs nothing more for its documentation: when `main` receives the rel
 ## Add a page to the guide
 
 1. Create `docs/my-page.md`. It starts with one title of level 1.
-2. Add `my-page` to a `toctree` of `index.md`. A page that is in no table of contents fails the build.
+2. Add `my-page` to a `toctree` of `index.md`, or of the page it belongs under (`verdicts/index.md`, `model/index.md`). A page that is in no table of contents fails the build. Keep the sidebar short: a new page goes under an existing entry rather than at the top level.
 3. Build the site.
 
 Link to another page with a relative Markdown link: `[Architecture](architecture.md)`. Link to a heading with the anchor GitHub gives it: `[the contract](architecture.md#the-contract-of-a-method)`.
@@ -264,6 +266,10 @@ print(VoteCounts.from_scores([2, 2, -1]).total)
 - A page whose blocks use NumPy or `civiqhub_selene.blocks` is run in the test jobs that install NumPy only; a page whose blocks use `civiqhub_selene.viz` also needs NetworkX and Matplotlib. Nothing has to be declared.
 - Examples use synthetic data only: `make_votes`, or values written by hand.
 - `ruff format` also formats the Python blocks of the Markdown files.
+
+## Add a figure
+
+A figure is drawn by a script, from the engine, on synthetic data, never by hand: the figures of `verdicts/` come from `_figures/verdicts.py`. Each figure is written twice, for the light and the dark theme, and shown with the classes `only-light` and `only-dark` of the theme, inside a `<figure class="selene-figure">` with a caption and an `alt` text that says what the figure shows. A figure loads nothing from another server.
 
 ## Write formulas and diagrams
 

@@ -1,0 +1,32 @@
+# MCP server of the SELENE engine: it gives any agent the verdicts of the triangle and the
+# settings behind them, computed by the engine of the same commit. It is packaged into its
+# own image only: "Private :: Do Not Upload" makes PyPI reject it.
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "selene-mcp"
+version = "0.1.0.dev0"
+description = "MCP server of the SELENE engine: read-only verdicts of the triangle, on aggregates only."
+requires-python = ">=3.11"
+license = "Apache-2.0"
+authors = [{ name = "CiviqHub SAS", email = "contact@civiqhub.com" }]
+classifiers = ["Private :: Do Not Upload"]
+# The engine is never resolved from an index for the server: CI installs the engine of the
+# same checkout, and the image will install the wheel built from the same commit.
+# The official MCP SDK for Python is MIT; its own dependencies are MIT, BSD or Apache-2.0.
+dependencies = [
+  "civiqhub-selene>=0.4.0.dev0",
+  "mcp==2.3.0",
+]
+
+[project.scripts]
+selene-mcp = "selene_mcp.__main__:main"
+
+[dependency-groups]
+test = ["pytest>=9.1"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/selene_mcp"]

@@ -50,6 +50,13 @@ Govaert, G. and Nadif, M. (2003). Clustering with block mixture models. *Pattern
 - Code: {py:class}`~civiqhub_selene.blocks.LatentBlockModel`, docstring and reference, for the latent block model.
 - Pages: [The latent block model](latent-block-model.md).
 
+### Leik (1966)
+
+Leik, R. K. (1966). A measure of ordinal consensus. *Pacific Sociological Review*, 9(2), 85–90.
+
+- Code: `leik_dispersion` and `leik_weights` of `civiqhub_selene.ordinal.verdicts`, and the reference of `VerdictTriangle`.
+- Pages: [The ordinal family](ordinal.md#the-triangle-of-verdicts).
+
 ### Pfeffermann (1993)
 
 Pfeffermann, D. (1993). The code cites the author and the year only, for the weighted pseudo-likelihood, with Skinner (1989).

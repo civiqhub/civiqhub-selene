@@ -19,4 +19,5 @@ These names are imported from `civiqhub_selene.ordinal`. Each one links to the m
 :maxdepth: 1
 
 civiqhub_selene.ordinal.counts
+civiqhub_selene.ordinal.verdicts
 ```

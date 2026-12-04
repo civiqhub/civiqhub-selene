@@ -1,2 +1,4 @@
 6a37c018f8cb496e832930a5bcd402b4549a5bd46d774c8796e606c271581d84  coclustering-single-1/reference.expected.json
 e4e8f2a91b820dba784a5958218d7ff5d276567a8ffd0afdac505d0ab92b2174  coclustering-single-2/reference.expected.json
+65b2de6fd3d1b3080459905f6cfa485b0e64e4710d3d1da18ae9d9ca76e9e566  regime-histogram-1/reference.expected.json
+746d1b36200418a79f6e8f117a5c6ab7c2281705f69770a9368133182eea825c  regime-histogram-2/reference.expected.json

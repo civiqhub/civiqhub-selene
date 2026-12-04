@@ -1,5 +1,7 @@
 # Examples
 
+## Synthetic tutorials
+
 Notebooks that run SELENE from end to end, on synthetic data only. Each one loads votes
 from a CSV file, starts a block model, runs a full inference and draws the result.
 
@@ -92,3 +94,16 @@ Never commit data from real participants here, even anonymised: see
 2. Run `ruff check examples` and `ruff format examples`: they lint and format the code
    cells too.
 3. Run `pytest tests/unit/test_examples.py`.
+
+## Case study on public open data
+
+[`hce_drees/HCE_DREES.ipynb`](hce_drees/HCE_DREES.ipynb) is the one exception to the
+synthetic data of this folder: a case study, in French, that applies the ordinal single-
+and mixed-membership models to two opinion surveys published as public open data, the
+DREES Opinion Barometer and the HCE Sexism Barometer. No survey file is in the
+repository: whoever runs the notebook downloads the public files from data.gouv.fr and the
+DREES and points the notebook to them. The notebook is saved with aggregate results only
+(counts, shares, means and scores of groups and blocks), never a row per respondent.
+Because it needs those files, `tests/unit/test_examples.py`, which runs the notebooks at
+the top of this folder, does not run it. [Its README](hce_drees/README.md) gives the
+sources and the instructions.

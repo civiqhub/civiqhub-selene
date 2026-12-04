@@ -48,6 +48,46 @@ The counts never change in place. {py:meth}`~civiqhub_selene.ordinal.VoteCounts.
 
 The counts leave out the abstentions of the co-cluster, $N_{ql0}$: they know nothing of its vote rate $\nu_{ql}$. They are named after the co-cluster, with the indices of the code, which start at $0$.
 
+### The triangle of verdicts
+
+The triangle of verdicts places one item between three corners: *reject* (everyone against), *debate* (two equal opposite camps) and *adopt* (everyone for). It reads the counts only. For each of the four thresholds $c$ of the scale, the share of the votes above it is
+
+$$
+a_c = 1 - f_{\leq c}, \qquad c = 1, \dots, 4.
+$$ (eq-ordinal-above)
+
+At each threshold, the votes on the minority side and as many on the majority side are in debate, $2 \min(a_c, 1 - a_c)$; the rest, $|2 a_c - 1|$, goes to the camp of the majority. Averaged over the four thresholds, this gives three weights that sum to one:
+
+$$
+w_{\mathrm{d}} = \frac{1}{4} \sum_{c=1}^{4} 2 \min(a_c, 1 - a_c), \quad
+w_{\mathrm{a}} = \frac{1}{4} \sum_{a_c > 1/2} (2 a_c - 1), \quad
+w_{\mathrm{r}} = \frac{1}{4} \sum_{a_c \leq 1/2} (1 - 2 a_c).
+$$ (eq-ordinal-leik-weights)
+
+The triangle reads a scale of any number $K \geq 2$ of ordered levels too: {py:class}`~civiqhub_selene.ordinal.LevelCounts` holds the counts $N_1, \dots, N_K$, from the strongest disagreement to the strongest agreement, and the sums and the means above run over its $K - 1$ thresholds, with $\frac{1}{K-1}$ in place of $\frac{1}{4}$. With five levels, {py:class}`~civiqhub_selene.ordinal.LevelCounts` and {py:class}`~civiqhub_selene.ordinal.VoteCounts` give the same place, exactly.
+
+The debate weight $w_{\mathrm{d}}$ is Leik's ordinal dispersion $d$ ({py:func}`~civiqhub_selene.ordinal.verdicts.leik_dispersion`), and $w_{\mathrm{a}} - w_{\mathrm{r}} = 2t - 1$, where $t = \frac{1}{4} \sum_c a_c$ is the mean level scaled to $[0, 1]$ ({py:func}`~civiqhub_selene.ordinal.verdicts.mean_position`). With five levels these weights never reach four notches of the consensus edge, between two adjacent unanimities: a quarter of the triangle. {py:func}`~civiqhub_selene.ordinal.verdicts.straighten` maps the reachable region onto the whole triangle, affinely on each of six triangles of a fan around the point of pure debate. It keeps each unanimity at its place on the consensus edge, sends the outer splits (half at $-2$ and half at $-1$, half at $+1$ and half at $+2$) to the corners, and keeps the side of the polarity. On $K$ levels the fan has $2(K-1)$ triangles: around the point of pure debate, the chain of the $2K - 3$ reachable points of the consensus edge, the unanimities at $\frac{k}{2(K-1)}$ for $k$ even and the notches between them at height $\frac{1}{K-1}$ for $k$ odd; the first and the last notch go to the corners, every other point keeps its place on the edge. Two levels reach the whole triangle already and are not moved. {py:func}`~civiqhub_selene.ordinal.place` returns the straightened weights, exact fractions.
+
+A {py:class}`~civiqhub_selene.ordinal.VerdictRule` reads the verdict of a position with two thresholds, the debate threshold $\tau_{\mathrm{v}}$ and the neutral band $\delta_{\mathrm{v}}$:
+
+$$
+\text{verdict} =
+\begin{cases}
+\text{debate} & \text{if } w_{\mathrm{d}} \geq \tau_{\mathrm{v}}, \\
+\text{indifferent} & \text{else if } |w_{\mathrm{a}} - w_{\mathrm{r}}| < \delta_{\mathrm{v}}, \\
+\text{adopt} & \text{else if } w_{\mathrm{a}} > w_{\mathrm{r}}, \\
+\text{reject} & \text{otherwise.}
+\end{cases}
+$$ (eq-ordinal-verdict)
+
+The certainty of a verdict is the share of positions drawn from the posterior of the shares that get the same verdict. The posterior is the Dirichlet distribution with Jeffreys' prior,
+
+$$
+(f_1, \dots, f_5) \sim \operatorname{Dirichlet}\left(N_1 + \tfrac{1}{2}, \dots, N_5 + \tfrac{1}{2}\right),
+$$ (eq-ordinal-posterior)
+
+drawn by {py:func}`~civiqhub_selene.ordinal.verdicts.posterior_weights`. {py:class}`~civiqhub_selene.ordinal.VerdictTriangle` does this for every item of {py:class}`~civiqhub_selene.ordinal.Histograms`: an item is called by its verdict when the certainty reaches $\gamma_{\mathrm{v}}$, *uncertain* below it, and *waiting* when it has no vote or fewer votes than required. The generator of each item is seeded by the seed of the computation and the name of the item, so the result does not depend on the order of the items.
+
 ## An example
 
 Counts written by hand, for one item:
@@ -115,10 +155,16 @@ The two votes at the score $5$ of the matrix are counted at the score $+2$. The 
 | `from_scores`, `with_vote`, `without_vote`, indexing | `ordinal/counts.py:80-94`, `:128-140`, `:146-149` |
 | Fingerprint of the counts and the name | `ordinal/counts.py:142-144` |
 | Counts of a co-cluster, by rank, one scale of five scores only | `GroupedVotes.vote_counts`, `src/civiqhub_selene/blocks/data.py:1282-1303` |
+| {eq}`eq-ordinal-above`, {eq}`eq-ordinal-leik-weights` | `_above`, `_leik`, `leik_weights`, `src/civiqhub_selene/ordinal/verdicts.py` |
+| Counts on $K$ levels, $K \geq 2$ | `LevelCounts`, `ordinal/verdicts.py` |
+| The straightening | `straighten`, `ordinal/verdicts.py`, with the fan `_TOP` and `_fan(levels)` (the chain and its edge targets) |
+| {eq}`eq-ordinal-verdict` | `VerdictRule.classify`, `ordinal/verdicts.py` |
+| {eq}`eq-ordinal-posterior`, the certainty and the call | `posterior_weights`, `VerdictTriangle._item`, `ordinal/verdicts.py` |
 
 ## Limits
 
-- The family reads a scale of five scores only.
+- The shares and the co-clusters read a scale of five scores only; the triangle of verdicts reads any number of ordered levels from two, and only their order: two scales of three levels with other scores give the same place.
+- The triangle reads histograms only: it cannot tell two camps that the counts superpose, and it has no trajectory of the votes.
 - The counts hold no abstention and no vote rate; a co-cluster gives them without survey weights.
 - Without any vote, the shares are not defined.
 

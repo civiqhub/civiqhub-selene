@@ -1,6 +1,6 @@
 # Premiers pas
 
-This page installs the library and runs two computations on synthetic data. The tests of the repository run every Python block of this page and compare what it prints with the output shown.
+This page installs the library and runs three computations on synthetic data: the triangle of verdicts, then two co-clusterings. The tests of the repository run every Python block of this page and compare what it prints with the output shown.
 
 ## Install
 
@@ -40,6 +40,32 @@ VoteCounts(1, 1, 0, 1, 3; 6 votes)
 ```
 
 Each share is the count of a score over the number of votes, as an exact fraction: the score $+2$ holds $3$ of the $6$ votes, a share of $3/6 = 1/2$. [From the API to the formulas](model/api-to-formulas.md) lists the formulas of each public name.
+
+## Place items in the triangle of verdicts
+
+{py:class}`~civiqhub_selene.ordinal.VerdictTriangle` places each item of a consultation between *reject*, *debate* and *adopt*, reads its verdict and says how sure that verdict is:
+
+```python
+from civiqhub_selene.ordinal import Histograms, VerdictTriangle
+
+items = Histograms(
+    [
+        VoteCounts((1, 2, 4, 20, 33), name="widen the pavement"),
+        VoteCounts((25, 3, 2, 4, 26), name="close the street"),
+        VoteCounts((30, 15, 6, 2, 1), name="remove the benches"),
+    ]
+)
+for item in VerdictTriangle().estimate(items, seed=0).value.items:
+    print(item.name, item.call, f"{item.certainty:.0%}")
+```
+
+```text
+widen the pavement adopt 100%
+close the street debate 100%
+remove the benches reject 100%
+```
+
+[Le triangle des verdicts](verdicts/index.md) explains how to read the triangle and what each setting changes.
 
 ## Run a first co-clustering
 
@@ -308,6 +334,7 @@ The [examples](examples.md) run the whole inference, from a CSV file to the figu
 
 ## Next
 
+- [Le triangle des verdicts](verdicts/index.md) reads where a group agrees, where it is divided, and how sure each reading is.
 - [Examples](examples.md) are notebooks that run the single-membership and the mixed-membership models from end to end.
 - [Finding your way](library-map.md) says which module holds what.
 - The [Mathematical model](model/index.md) derives what each method computes, in one notation.
