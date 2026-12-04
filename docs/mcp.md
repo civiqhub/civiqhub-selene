@@ -150,7 +150,7 @@ Once connected, an agent can start with `describe_pipeline`, then `list_datasets
 
 The image `ghcr.io/civiqhub/selene-mcp` is built from the wheels of one commit and the runtime locked with its hashes in `services/mcp/requirements.lock`, on the same pinned Python base as the service. It runs as the non-root user 10001 on a read-only file system, holds no secret and no data but the bundled synthetic example, and starts the HTTP transport on port 8765 (`SELENE_MCP_TRANSPORT=http`, `SELENE_MCP_HOST=0.0.0.0`). Every pull request builds it, runs it as a deployment behind a proxy would (token, public host, mounted data, every capability dropped) and scans it. A push on `main` publishes the tested archive by digest, signed with cosign and attested (provenance and SBOM); the image is never rebuilt for the publication.
 
-No digest is published yet. Once one is, pin it, never a tag, and verify it before running it:
+Each publication also moves the tag `latest` to the new digest, once that digest is signed and verified. Pin a digest, never a tag, and verify it before running it:
 
 ```bash
 cosign verify ghcr.io/civiqhub/selene-mcp@sha256:<digest> \
@@ -160,6 +160,8 @@ docker run --rm -p 127.0.0.1:8765:8765 --read-only --cap-drop ALL \
   -e SELENE_MCP_TOKEN -e SELENE_MCP_DATA_DIR=/data -v "$PWD/datasets:/data:ro" \
   ghcr.io/civiqhub/selene-mcp@sha256:<digest>
 ```
+
+A deployment that follows `main` reads `latest` only to learn the newest digest: it resolves the tag, verifies the signature of that digest as above, then runs the digest. The demonstration VPS does so on a timer (`deploy/ovh-vps/update-mcp.sh` in selene-web).
 
 To build and test the image of a checkout, with Docker and its containerd image store:
 

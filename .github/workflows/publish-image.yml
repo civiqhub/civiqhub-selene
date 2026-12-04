@@ -130,7 +130,7 @@ jobs:
             echo "| | |"
             echo "| --- | --- |"
             echo "| Image | \`$IMAGE@$DIGEST\` |"
-            echo "| Readable tag (never a pin) | \`sha-$COMMIT\` |"
+            echo "| Readable tags (never a pin) | \`sha-$COMMIT\`, \`latest\` |"
             echo "| Commit | \`$COMMIT\` |"
             echo "| ci run | $CI_RUN_ID, attempt $CI_RUN_ATTEMPT |"
             echo "| Contract / service / engine | $CONTRACT / $SERVICE / $ENGINE |"
@@ -288,7 +288,7 @@ jobs:
             echo "| | |"
             echo "| --- | --- |"
             echo "| Image (private package) | \`$BENCH_IMAGE@$DIGEST\` |"
-            echo "| Readable tag (never a pin) | \`sha-$COMMIT\` |"
+            echo "| Readable tags (never a pin) | \`sha-$COMMIT\`, \`latest\` |"
             echo "| Commit | \`$COMMIT\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -392,6 +392,20 @@ jobs:
           cosign verify "$MCP_IMAGE@$DIGEST" \
             --certificate-identity "$IDENTITY" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+      # The moving tag `latest` follows the last image of main, only once its digest is signed,
+      # attested and verified above. A deployment that follows it resolves the tag to a digest and
+      # verifies that digest's signature before running it; a pin never names the tag.
+      - name: Move the tag latest to the verified digest
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          skopeo copy --all --preserve-digests --retry-times 3 \
+            "docker://$MCP_IMAGE@$DIGEST" "docker://$MCP_IMAGE:latest"
+          moved="sha256:$(skopeo inspect --raw "docker://$MCP_IMAGE:latest" | sha256sum | cut -d' ' -f1)"
+          if [ "$moved" != "$DIGEST" ]; then
+            echo "::error::latest names $moved, not the verified image $DIGEST"
+            exit 1
+          fi
       # A package first pushed from a public repository is public, which this one must be:
       # anyone pulls it without a credential. Any other visibility is reported, not hidden.
       - name: Check that the package is public
@@ -414,7 +428,7 @@ jobs:
             echo "| | |"
             echo "| --- | --- |"
             echo "| Image (public package) | \`$MCP_IMAGE@$DIGEST\` |"
-            echo "| Readable tag (never a pin) | \`sha-$COMMIT\` |"
+            echo "| Readable tags (never a pin) | \`sha-$COMMIT\`, \`latest\` |"
             echo "| Commit | \`$COMMIT\` |"
             echo "| Server / engine | $SERVER / $ENGINE |"
           } >> "$GITHUB_STEP_SUMMARY"

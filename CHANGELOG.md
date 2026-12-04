@@ -10,6 +10,8 @@ Changes to a method, its parameters or its reference vectors are listed explicit
 
 ### Changed
 
+- `publish-mcp` also moves the tag `latest` of `ghcr.io/civiqhub/selene-mcp` to each new digest, after that digest is signed, attested and verified, and checks that the tag names it. A deployment learns the newest image from `latest` and runs its verified digest; a pin still names the digest. The demonstration VPS follows it on a timer.
+
 - selene-bench 0.2.2: the bench reads the central Prometheus again. Python 3.13 turns on `VERIFY_X509_STRICT`, which refused the internal PKI root of Paris because it has no keyUsage extension (`CERTIFICATE_VERIFY_FAILED: CA cert does not include key usage extension`, every query failed since the first live run). The bench clears that one flag; the chain, the expiry and the host name are still verified. Reissuing the root with keyUsage would let the flag come back.
 - selene-bench 0.2.1: when Prometheus cannot be reached, the `queries_failed` log names the cause, not only `URLError`: the class of the underlying error (`TimeoutError`, `ConnectionRefusedError`, `SSLCertVerificationError`…) and, for TLS, its OpenSSL reason (`CERTIFICATE_VERIFY_FAILED`). Never the message, the address or a credential. The first live run of 1/12 only logged `URLError`, which did not tell the network from the certificate.
 - selene-bench: a check that reads an absence of series as good news (no failed computation in the last hour, no container restart) is `unknown` when Prometheus did not answer its query, never `pass`. Seen on the first live run of 1/12, where Prometheus could not be read and those two checks passed.
