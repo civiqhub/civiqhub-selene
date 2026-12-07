@@ -1,0 +1,28 @@
+# selene-compare: a synthetic study, never a dependency of the engine. "Private :: Do Not
+# Upload" makes PyPI reject it.
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "selene-compare"
+version = "0.1.0"
+description = "Synthetic bench comparing SELENE co-clustering and HDBSCAN on the voters."
+requires-python = ">=3.11"
+license = "Apache-2.0"
+authors = [{ name = "CiviqHub SAS", email = "contact@civiqhub.com" }]
+classifiers = ["Private :: Do Not Upload"]
+# scikit-learn is BSD-3-Clause. It stays here: civiqhub_selene never imports it.
+dependencies = ["civiqhub-selene[blocks]", "scikit-learn>=1.9,<1.10"]
+
+[dependency-groups]
+test = ["pytest>=9.1"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/selene_compare"]
+
+[tool.pytest.ini_options]
+minversion = "9.1"
+testpaths = ["tests"]
+addopts = ["--import-mode=importlib", "--strict-config", "--strict-markers", "-ra"]
