@@ -1,0 +1,29 @@
+{
+  "selene_compare": "0.1.0",
+  "civiqhub_selene": "0.4.0.dev0",
+  "scikit_learn": "1.9.1",
+  "numpy": "2.5.5",
+  "python": "3.13.18",
+  "grid": "protocol",
+  "primary_hdbscan": "pca3/15/single",
+  "hdbscan_grid": [
+    "l1/5/multi",
+    "l1/5/single",
+    "l1/15/multi",
+    "l1/15/single",
+    "l1/30/multi",
+    "l1/30/single",
+    "pca3/5/multi",
+    "pca3/5/single",
+    "pca3/15/multi",
+    "pca3/15/single",
+    "pca3/30/multi",
+    "pca3/30/single",
+    "spectral3/5/multi",
+    "spectral3/5/single",
+    "spectral3/15/multi",
+    "spectral3/15/single",
+    "spectral3/30/multi",
+    "spectral3/30/single"
+  ]
+}

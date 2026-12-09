@@ -222,6 +222,26 @@ jobs:
             dist/image-report/
           retention-days: 7
 
+  # The synthetic study of studies/coclustering-vs-hdbscan: its own tests, with scikit-learn,
+  # which the engine never depends on. Its full grid is not run here: it takes minutes.
+  studies:
+    name: study co-clustering vs HDBSCAN
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --upgrade pip
+      - run: >-
+          python -m pip install -e ".[blocks]" -e studies/coclustering-vs-hdbscan
+          --group studies/coclustering-vs-hdbscan/pyproject.toml:test
+      - name: Test the study
+        working-directory: studies/coclustering-vs-hdbscan
+        run: pytest
+
   # selene-bench (bench/): its tests on the locked runtime, then its image, built once, smoke
   # tested as tools-mks runs it, scanned, and uploaded for publish-image.yml to push as is.
   bench:

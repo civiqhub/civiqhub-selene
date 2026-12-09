@@ -12,3 +12,16 @@ vulnerabilities:
       the image, never runs in the container. Removed by the next digest of
       python:3.13-slim that ships 1.5.7+dfsg-1+deb13u1.
     expired_at: 2026-12-15
+  - id: CVE-2026-107494
+    statement: >-
+      libssl3t64, openssl and openssl-provider-legacy 3.5.9-1~deb13u1 of the Debian base of
+      python:3.13-slim: denial of service in the QUIC stack of OpenSSL. No image opens a
+      QUIC connection: the ssl module of Python 3.13 has no QUIC API, and the services and
+      the bench speak HTTP/1.1 over TCP. Removed by the next digest of python:3.13-slim that
+      ships 3.5.10-1~deb13u1; the latest one, pushed on 2026-11-28, does not.
+    expired_at: 2026-12-15
+  - id: CVE-2026-124709
+    statement: >-
+      Same packages and version as CVE-2026-107494: memory leak in the QUIC stream handling
+      of OpenSSL, unreachable for the same reason. Removed by the same digest.
+    expired_at: 2026-12-15
