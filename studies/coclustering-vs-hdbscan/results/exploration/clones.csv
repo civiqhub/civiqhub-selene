@@ -1,0 +1,301 @@
+variant,seed,score,block,items,mean_score,lbm_blocks
+even,0,PD,cleave_a,12,0.14030048366221837,5
+even,0,PD,cleave_b,12,0.09057467668867449,5
+even,0,PD,reject,12,1.8207481685613028e-05,5
+even,0,PD,debate,12,0.11144807779051706,5
+even,0,PD,adopt_mild,12,0.30519068081228784,5
+even,0,PD by planted block,cleave_a,12,0.14030048366221834,5
+even,0,PD by planted block,cleave_b,12,0.09057467668867447,5
+even,0,PD by planted block,reject,12,1.820748168561302e-05,5
+even,0,PD by planted block,debate,12,0.11144807779051703,5
+even,0,PD by planted block,adopt_mild,12,0.30519068081228784,5
+even,0,PD by found block,cleave_a,12,0.14030048366221834,5
+even,0,PD by found block,cleave_b,12,0.09057467668867447,5
+even,0,PD by found block,reject,12,1.820748168561302e-05,5
+even,0,PD by found block,debate,12,0.11144807779051703,5
+even,0,PD by found block,adopt_mild,12,0.30519068081228784,5
+skewed,0,PD,cleave_a,30,0.12245923196498086,5
+skewed,0,PD,cleave_b,8,0.06582324876700181,5
+skewed,0,PD,reject,8,3.1700779180186806e-06,5
+skewed,0,PD,debate,7,0.11209787654592553,5
+skewed,0,PD,adopt_mild,7,0.33566114709456996,5
+skewed,0,PD by planted block,cleave_a,30,0.14288575172760254,5
+skewed,0,PD by planted block,cleave_b,8,0.09069173556818164,5
+skewed,0,PD by planted block,reject,8,2.979794199931156e-06,5
+skewed,0,PD by planted block,debate,7,0.10597922592891343,5
+skewed,0,PD by planted block,adopt_mild,7,0.31922088587154906,5
+skewed,0,PD by found block,cleave_a,30,0.14288575172760254,5
+skewed,0,PD by found block,cleave_b,8,0.09069173556818164,5
+skewed,0,PD by found block,reject,8,2.979794199931156e-06,5
+skewed,0,PD by found block,debate,7,0.10597922592891343,5
+skewed,0,PD by found block,adopt_mild,7,0.31922088587154906,5
+even,1,PD,cleave_a,12,0.1530600437621318,5
+even,1,PD,cleave_b,12,0.09706625150318128,5
+even,1,PD,reject,12,3.2199836273282707e-06,5
+even,1,PD,debate,12,0.11639686448501933,5
+even,1,PD,adopt_mild,12,0.3209053641734977,5
+even,1,PD by planted block,cleave_a,12,0.15306004376213175,5
+even,1,PD by planted block,cleave_b,12,0.09706625150318127,5
+even,1,PD by planted block,reject,12,3.2199836273282694e-06,5
+even,1,PD by planted block,debate,12,0.1163968644850193,5
+even,1,PD by planted block,adopt_mild,12,0.32090536417349763,5
+even,1,PD by found block,cleave_a,12,0.15306004376213175,5
+even,1,PD by found block,cleave_b,12,0.09706625150318127,5
+even,1,PD by found block,reject,12,3.2199836273282694e-06,5
+even,1,PD by found block,debate,12,0.1163968644850193,5
+even,1,PD by found block,adopt_mild,12,0.32090536417349763,5
+skewed,1,PD,cleave_a,30,0.11700336045379277,5
+skewed,1,PD,cleave_b,8,0.0648691695109607,5
+skewed,1,PD,reject,8,5.215472741779616e-05,5
+skewed,1,PD,debate,7,0.10102740635366052,5
+skewed,1,PD,adopt_mild,7,0.3120016446151387,5
+skewed,1,PD by planted block,cleave_a,30,0.12948040424507248,5
+skewed,1,PD by planted block,cleave_b,8,0.09147093895900166,5
+skewed,1,PD by planted block,reject,8,4.64274326651423e-05,5
+skewed,1,PD by planted block,debate,7,0.0937369296746837,5
+skewed,1,PD by planted block,adopt_mild,7,0.2894895950187527,5
+skewed,1,PD by found block,cleave_a,30,0.12948040424507248,5
+skewed,1,PD by found block,cleave_b,8,0.09147093895900166,5
+skewed,1,PD by found block,reject,8,4.64274326651423e-05,5
+skewed,1,PD by found block,debate,7,0.0937369296746837,5
+skewed,1,PD by found block,adopt_mild,7,0.2894895950187527,5
+even,2,PD,cleave_a,12,0.1285105519779534,5
+even,2,PD,cleave_b,12,0.09310801070619873,5
+even,2,PD,reject,12,1.1083012387126895e-05,5
+even,2,PD,debate,12,0.11440180120891914,5
+even,2,PD,adopt_mild,12,0.30069855991025135,5
+even,2,PD by planted block,cleave_a,12,0.1285105519779534,5
+even,2,PD by planted block,cleave_b,12,0.09310801070619872,5
+even,2,PD by planted block,reject,12,1.1083012387126895e-05,5
+even,2,PD by planted block,debate,12,0.11440180120891913,5
+even,2,PD by planted block,adopt_mild,12,0.30069855991025124,5
+even,2,PD by found block,cleave_a,12,0.1285105519779534,5
+even,2,PD by found block,cleave_b,12,0.09310801070619872,5
+even,2,PD by found block,reject,12,1.1083012387126895e-05,5
+even,2,PD by found block,debate,12,0.11440180120891913,5
+even,2,PD by found block,adopt_mild,12,0.30069855991025124,5
+skewed,2,PD,cleave_a,30,0.11964019574828218,5
+skewed,2,PD,cleave_b,8,0.06857640780369292,5
+skewed,2,PD,reject,8,1.4738439081886567e-06,5
+skewed,2,PD,debate,7,0.11931759071765367,5
+skewed,2,PD,adopt_mild,7,0.32315236051150015,5
+skewed,2,PD by planted block,cleave_a,30,0.14096428294496244,5
+skewed,2,PD by planted block,cleave_b,8,0.10104834371456742,5
+skewed,2,PD by planted block,reject,8,2.5803239838172012e-06,5
+skewed,2,PD by planted block,debate,7,0.11495100820427359,5
+skewed,2,PD by planted block,adopt_mild,7,0.3107483701331688,5
+skewed,2,PD by found block,cleave_a,30,0.14096428294496244,5
+skewed,2,PD by found block,cleave_b,8,0.10104834371456742,5
+skewed,2,PD by found block,reject,8,2.5803239838172012e-06,5
+skewed,2,PD by found block,debate,7,0.11495100820427359,5
+skewed,2,PD by found block,adopt_mild,7,0.3107483701331688,5
+even,3,PD,cleave_a,12,0.13275566900528524,5
+even,3,PD,cleave_b,12,0.09082968928787995,5
+even,3,PD,reject,12,5.990881084547125e-06,5
+even,3,PD,debate,12,0.11412917303348662,5
+even,3,PD,adopt_mild,12,0.27860573378449854,5
+even,3,PD by planted block,cleave_a,12,0.1327556690052852,5
+even,3,PD by planted block,cleave_b,12,0.09082968928787993,5
+even,3,PD by planted block,reject,12,5.990881084547124e-06,5
+even,3,PD by planted block,debate,12,0.11412917303348659,5
+even,3,PD by planted block,adopt_mild,12,0.27860573378449843,5
+even,3,PD by found block,cleave_a,12,0.1327556690052852,5
+even,3,PD by found block,cleave_b,12,0.09082968928787993,5
+even,3,PD by found block,reject,12,5.990881084547124e-06,5
+even,3,PD by found block,debate,12,0.11412917303348659,5
+even,3,PD by found block,adopt_mild,12,0.27860573378449843,5
+skewed,3,PD,cleave_a,30,0.11546192748543532,5
+skewed,3,PD,cleave_b,8,0.0596044449998014,5
+skewed,3,PD,reject,8,2.0594110848910613e-05,5
+skewed,3,PD,debate,7,0.10018690423570477,5
+skewed,3,PD,adopt_mild,7,0.2991344075552167,5
+skewed,3,PD by planted block,cleave_a,30,0.13173470818359373,5
+skewed,3,PD by planted block,cleave_b,8,0.08356725743396087,5
+skewed,3,PD by planted block,reject,8,1.8692210814041933e-05,5
+skewed,3,PD by planted block,debate,7,0.09230913435213838,5
+skewed,3,PD by planted block,adopt_mild,7,0.2779755082469288,5
+skewed,3,PD by found block,cleave_a,30,0.13173470818359373,5
+skewed,3,PD by found block,cleave_b,8,0.08356725743396087,5
+skewed,3,PD by found block,reject,8,1.8692210814041933e-05,5
+skewed,3,PD by found block,debate,7,0.09230913435213838,5
+skewed,3,PD by found block,adopt_mild,7,0.2779755082469288,5
+even,4,PD,cleave_a,12,0.12673245744569717,5
+even,4,PD,cleave_b,12,0.09094567765054067,5
+even,4,PD,reject,12,0.0,5
+even,4,PD,debate,12,0.11198500499798253,5
+even,4,PD,adopt_mild,12,0.2982719728933462,5
+even,4,PD by planted block,cleave_a,12,0.12673245744569714,5
+even,4,PD by planted block,cleave_b,12,0.09094567765054067,5
+even,4,PD by planted block,reject,12,0.0,5
+even,4,PD by planted block,debate,12,0.11198500499798252,5
+even,4,PD by planted block,adopt_mild,12,0.29827197289334617,5
+even,4,PD by found block,cleave_a,12,0.12673245744569714,5
+even,4,PD by found block,cleave_b,12,0.09094567765054067,5
+even,4,PD by found block,reject,12,0.0,5
+even,4,PD by found block,debate,12,0.11198500499798252,5
+even,4,PD by found block,adopt_mild,12,0.29827197289334617,5
+skewed,4,PD,cleave_a,30,0.11591602273848804,5
+skewed,4,PD,cleave_b,8,0.06730967972144845,5
+skewed,4,PD,reject,8,3.794785335339899e-06,5
+skewed,4,PD,debate,7,0.12821768369303305,5
+skewed,4,PD,adopt_mild,7,0.32090818579686436,5
+skewed,4,PD by planted block,cleave_a,30,0.13639109234955263,5
+skewed,4,PD by planted block,cleave_b,8,0.09756970518549056,5
+skewed,4,PD by planted block,reject,8,3.6901015716827843e-06,5
+skewed,4,PD by planted block,debate,7,0.12366993627970947,5
+skewed,4,PD by planted block,adopt_mild,7,0.30839745071537567,5
+skewed,4,PD by found block,cleave_a,30,0.13639109234955263,5
+skewed,4,PD by found block,cleave_b,8,0.09756970518549056,5
+skewed,4,PD by found block,reject,8,3.6901015716827843e-06,5
+skewed,4,PD by found block,debate,7,0.12366993627970947,5
+skewed,4,PD by found block,adopt_mild,7,0.30839745071537567,5
+even,5,PD,cleave_a,12,0.13192317380643426,5
+even,5,PD,cleave_b,12,0.09265427771079497,5
+even,5,PD,reject,12,1.685530795905627e-05,5
+even,5,PD,debate,12,0.10972206781122844,5
+even,5,PD,adopt_mild,12,0.2813890528142055,5
+even,5,PD by planted block,cleave_a,12,0.13192317380643423,5
+even,5,PD by planted block,cleave_b,12,0.09265427771079493,5
+even,5,PD by planted block,reject,12,1.685530795905627e-05,5
+even,5,PD by planted block,debate,12,0.10972206781122844,5
+even,5,PD by planted block,adopt_mild,12,0.2813890528142055,5
+even,5,PD by found block,cleave_a,12,0.13192317380643423,5
+even,5,PD by found block,cleave_b,12,0.09265427771079493,5
+even,5,PD by found block,reject,12,1.685530795905627e-05,5
+even,5,PD by found block,debate,12,0.10972206781122844,5
+even,5,PD by found block,adopt_mild,12,0.2813890528142055,5
+skewed,5,PD,cleave_a,30,0.112982533543723,5
+skewed,5,PD,cleave_b,8,0.05879397279880544,5
+skewed,5,PD,reject,8,1.1850308198174567e-05,5
+skewed,5,PD,debate,7,0.11541081592897762,5
+skewed,5,PD,adopt_mild,7,0.29424948634867265,5
+skewed,5,PD by planted block,cleave_a,30,0.12884785078946664,5
+skewed,5,PD by planted block,cleave_b,8,0.08301856262623658,5
+skewed,5,PD by planted block,reject,8,1.2818412533354704e-05,5
+skewed,5,PD by planted block,debate,7,0.10646209889452678,5
+skewed,5,PD by planted block,adopt_mild,7,0.27443968954891096,5
+skewed,5,PD by found block,cleave_a,30,0.12884785078946664,5
+skewed,5,PD by found block,cleave_b,8,0.08301856262623658,5
+skewed,5,PD by found block,reject,8,1.2818412533354704e-05,5
+skewed,5,PD by found block,debate,7,0.10646209889452678,5
+skewed,5,PD by found block,adopt_mild,7,0.27443968954891096,5
+even,6,PD,cleave_a,12,0.125926449668193,5
+even,6,PD,cleave_b,12,0.08932254547799275,5
+even,6,PD,reject,12,1.7923522257930205e-05,5
+even,6,PD,debate,12,0.11529180915720245,5
+even,6,PD,adopt_mild,12,0.2885507798810307,5
+even,6,PD by planted block,cleave_a,12,0.12592644966819297,5
+even,6,PD by planted block,cleave_b,12,0.08932254547799275,5
+even,6,PD by planted block,reject,12,1.79235222579302e-05,5
+even,6,PD by planted block,debate,12,0.11529180915720244,5
+even,6,PD by planted block,adopt_mild,12,0.2885507798810306,5
+even,6,PD by found block,cleave_a,12,0.12592644966819297,5
+even,6,PD by found block,cleave_b,12,0.08932254547799275,5
+even,6,PD by found block,reject,12,1.79235222579302e-05,5
+even,6,PD by found block,debate,12,0.11529180915720244,5
+even,6,PD by found block,adopt_mild,12,0.2885507798810306,5
+skewed,6,PD,cleave_a,30,0.11823590842766114,5
+skewed,6,PD,cleave_b,8,0.07440224820036748,5
+skewed,6,PD,reject,8,1.1655871140299061e-06,5
+skewed,6,PD,debate,7,0.12595215885873862,5
+skewed,6,PD,adopt_mild,7,0.33324552893268417,5
+skewed,6,PD by planted block,cleave_a,30,0.137080511367739,5
+skewed,6,PD by planted block,cleave_b,8,0.1052258742478977,5
+skewed,6,PD by planted block,reject,8,1.5422259303508466e-06,5
+skewed,6,PD by planted block,debate,7,0.11962366662656489,5
+skewed,6,PD by planted block,adopt_mild,7,0.31753203864768714,5
+skewed,6,PD by found block,cleave_a,30,0.137080511367739,5
+skewed,6,PD by found block,cleave_b,8,0.1052258742478977,5
+skewed,6,PD by found block,reject,8,1.5422259303508466e-06,5
+skewed,6,PD by found block,debate,7,0.11962366662656489,5
+skewed,6,PD by found block,adopt_mild,7,0.31753203864768714,5
+even,7,PD,cleave_a,12,0.13346961610012076,5
+even,7,PD,cleave_b,12,0.09599936547702796,5
+even,7,PD,reject,12,1.010850168123059e-05,5
+even,7,PD,debate,12,0.10286226355578239,5
+even,7,PD,adopt_mild,12,0.2902860796607521,5
+even,7,PD by planted block,cleave_a,12,0.13346961610012073,5
+even,7,PD by planted block,cleave_b,12,0.09599936547702793,5
+even,7,PD by planted block,reject,12,1.0108501681230589e-05,5
+even,7,PD by planted block,debate,12,0.10286226355578236,5
+even,7,PD by planted block,adopt_mild,12,0.29028607966075204,5
+even,7,PD by found block,cleave_a,12,0.13346961610012073,5
+even,7,PD by found block,cleave_b,12,0.09599936547702793,5
+even,7,PD by found block,reject,12,1.0108501681230589e-05,5
+even,7,PD by found block,debate,12,0.10286226355578236,5
+even,7,PD by found block,adopt_mild,12,0.29028607966075204,5
+skewed,7,PD,cleave_a,30,0.12127925447186166,5
+skewed,7,PD,cleave_b,8,0.07013663727781776,5
+skewed,7,PD,reject,8,1.0605396882685503e-05,5
+skewed,7,PD,debate,7,0.10983929966776029,5
+skewed,7,PD,adopt_mild,7,0.3107734732173473,5
+skewed,7,PD by planted block,cleave_a,30,0.13814263580413572,5
+skewed,7,PD by planted block,cleave_b,8,0.09913126094971256,5
+skewed,7,PD by planted block,reject,8,7.613208127184724e-06,5
+skewed,7,PD by planted block,debate,7,0.10541787536219013,5
+skewed,7,PD by planted block,adopt_mild,7,0.29868305162477743,5
+skewed,7,PD by found block,cleave_a,30,0.13814263580413572,5
+skewed,7,PD by found block,cleave_b,8,0.09913126094971256,5
+skewed,7,PD by found block,reject,8,7.613208127184724e-06,5
+skewed,7,PD by found block,debate,7,0.10541787536219013,5
+skewed,7,PD by found block,adopt_mild,7,0.29868305162477743,5
+even,8,PD,cleave_a,12,0.14324674174540736,5
+even,8,PD,cleave_b,12,0.09637115580111437,5
+even,8,PD,reject,12,3.895492546844526e-06,5
+even,8,PD,debate,12,0.12579900049417797,5
+even,8,PD,adopt_mild,12,0.3166877677884549,5
+even,8,PD by planted block,cleave_a,12,0.14324674174540736,5
+even,8,PD by planted block,cleave_b,12,0.09637115580111433,5
+even,8,PD by planted block,reject,12,3.895492546844525e-06,5
+even,8,PD by planted block,debate,12,0.12579900049417794,5
+even,8,PD by planted block,adopt_mild,12,0.31668776778845487,5
+even,8,PD by found block,cleave_a,12,0.14324674174540736,5
+even,8,PD by found block,cleave_b,12,0.09637115580111433,5
+even,8,PD by found block,reject,12,3.895492546844525e-06,5
+even,8,PD by found block,debate,12,0.12579900049417794,5
+even,8,PD by found block,adopt_mild,12,0.31668776778845487,5
+skewed,8,PD,cleave_a,30,0.12175010268015331,5
+skewed,8,PD,cleave_b,8,0.0694413385074955,5
+skewed,8,PD,reject,8,3.898902748577048e-05,5
+skewed,8,PD,debate,7,0.11981929583252238,5
+skewed,8,PD,adopt_mild,7,0.3297265233412304,5
+skewed,8,PD by planted block,cleave_a,30,0.13933730321044152,5
+skewed,8,PD by planted block,cleave_b,8,0.09765726235934317,5
+skewed,8,PD by planted block,reject,8,3.7297151852340664e-05,5
+skewed,8,PD by planted block,debate,7,0.11391797554358365,5
+skewed,8,PD by planted block,adopt_mild,7,0.3128336414431144,5
+skewed,8,PD by found block,cleave_a,30,0.13933730321044152,5
+skewed,8,PD by found block,cleave_b,8,0.09765726235934317,5
+skewed,8,PD by found block,reject,8,3.7297151852340664e-05,5
+skewed,8,PD by found block,debate,7,0.11391797554358365,5
+skewed,8,PD by found block,adopt_mild,7,0.3128336414431144,5
+even,9,PD,cleave_a,12,0.12574131905382252,5
+even,9,PD,cleave_b,12,0.0859701334083488,5
+even,9,PD,reject,12,2.2800875563779477e-05,5
+even,9,PD,debate,12,0.10893001454978261,5
+even,9,PD,adopt_mild,12,0.2905335314230405,5
+even,9,PD by planted block,cleave_a,12,0.12574131905382252,5
+even,9,PD by planted block,cleave_b,12,0.08597013340834879,5
+even,9,PD by planted block,reject,12,2.2800875563779477e-05,5
+even,9,PD by planted block,debate,12,0.10893001454978259,5
+even,9,PD by planted block,adopt_mild,12,0.29053353142304045,5
+even,9,PD by found block,cleave_a,12,0.12574131905382252,5
+even,9,PD by found block,cleave_b,12,0.08597013340834879,5
+even,9,PD by found block,reject,12,2.2800875563779477e-05,5
+even,9,PD by found block,debate,12,0.10893001454978259,5
+even,9,PD by found block,adopt_mild,12,0.29053353142304045,5
+skewed,9,PD,cleave_a,30,0.11218343796553573,6
+skewed,9,PD,cleave_b,8,0.06322768212194872,6
+skewed,9,PD,reject,8,7.834753170763353e-06,6
+skewed,9,PD,debate,7,0.11333809800788552,6
+skewed,9,PD,adopt_mild,7,0.31533688708699426,6
+skewed,9,PD by planted block,cleave_a,30,0.1296310520718006,6
+skewed,9,PD by planted block,cleave_b,8,0.08765006514356019,6
+skewed,9,PD by planted block,reject,8,7.493421616009197e-06,6
+skewed,9,PD by planted block,debate,7,0.10612594575494069,6
+skewed,9,PD by planted block,adopt_mild,7,0.2944785900585471,6
+skewed,9,PD by found block,cleave_a,30,0.12275095332310697,6
+skewed,9,PD by found block,cleave_b,8,0.0770130466623356,6
+skewed,9,PD by found block,reject,8,7.716598718042428e-06,6
+skewed,9,PD by found block,debate,7,0.109711115434059,6
+skewed,9,PD by found block,adopt_mild,7,0.3050165969438709,6
