@@ -5,7 +5,9 @@
 #   docker build --build-arg COMMIT=$(git rev-parse HEAD) --tag selene-bench:candidate bench
 #
 # The build installs the locked runtime (requirements.lock, checked by its hashes, wheels
-# only) and copies the package: nothing else is fetched or built. The image runs as the
+# only) and copies the package: nothing else is fetched or built. The final stage also
+# upgrades libc6 and libc-bin from the Debian security archive, the only access to a
+# package index of the build. The image runs as the
 # non-root user 10001 on a read-only root file system; it holds no secret and no data. Its
 # one secret, the password of the read-only Prometheus credential, is a mounted file.
 
@@ -26,6 +28,13 @@ RUN python -m venv --without-pip /opt/bench \
  && python -m pip --python /opt/bench/bin/python check
 
 FROM ${PYTHON_IMAGE}
+
+# glibc: Debian security fix for CVE-2026-136270 (DSA-6693-1), not yet in the pinned base
+# image. Remove this block when the digest above ships libc6 and libc-bin 2.41-12+deb13u6
+# or later.
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends --only-upgrade libc6 libc-bin \
+ && rm -rf /var/lib/apt/lists/*
 
 ARG COMMIT=unknown
 ARG SOURCE=https://github.com/civiqhub/civiqhub-selene

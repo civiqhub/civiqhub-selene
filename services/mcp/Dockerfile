@@ -10,6 +10,8 @@
 # - the engine wheel and the selene-mcp wheel built from the same commit, checked against
 #   ENGINE_WHEEL_SHA256 and SERVER_WHEEL_SHA256: a missing, ambiguous or different wheel
 #   fails the build, and no other engine is ever fetched.
+# The final stage also upgrades libc6 and libc-bin from the Debian security archive, the
+# only access to a package index of the build.
 # The image runs as the non-root user 10001 on a read-only root file system. It holds no
 # secret and no data but the bundled synthetic example: the token and the datasets come
 # from the environment and a mounted directory. Configuration: docs/mcp.md.
@@ -60,6 +62,13 @@ assert selene_mcp.__version__ == sys.argv[2], (selene_mcp.__version__, sys.argv[
 
 
 FROM ${PYTHON_IMAGE}
+
+# glibc: Debian security fix for CVE-2026-136270 (DSA-6693-1), not yet in the pinned base
+# image. Remove this block when the digest above ships libc6 and libc-bin 2.41-12+deb13u6
+# or later.
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends --only-upgrade libc6 libc-bin \
+ && rm -rf /var/lib/apt/lists/*
 
 ARG ENGINE_VERSION
 ARG ENGINE_WHEEL_SHA256

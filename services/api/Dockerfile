@@ -12,6 +12,8 @@
 #   or different wheel fails the build, and no other engine is ever fetched;
 # - the service wheel dist/selene_api-<version>-py3-none-any.whl of the same commit,
 #   checked against SERVICE_WHEEL_SHA256.
+# The final stage also upgrades libc6 and libc-bin from the Debian security archive, the
+# only access to a package index of the build.
 # The image runs as the non-root user 10001 on a read-only root file system; it holds no
 # secret, no environment configuration and no data. The same image runs locally, in dev
 # and in staging: only the SELENE_* variables and the mounted files change.
@@ -70,6 +72,13 @@ import selene_api.schemas as c; assert c.CONTRACT_VERSION == sys.argv[3]" \
 
 
 FROM ${PYTHON_IMAGE}
+
+# glibc: Debian security fix for CVE-2026-136270 (DSA-6693-1), not yet in the pinned base
+# image. Remove this block when the digest above ships libc6 and libc-bin 2.41-12+deb13u6
+# or later.
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends --only-upgrade libc6 libc-bin \
+ && rm -rf /var/lib/apt/lists/*
 
 ARG ENGINE_VERSION
 ARG ENGINE_WHEEL_SHA256
