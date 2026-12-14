@@ -515,7 +515,8 @@ class OnlineMixedMembership:
                 self.s_counts[:, :, state[position]] += sign * joint[position]
 
     def _extend(self, rows: IntArray) -> None:
-        """Extend the stored posterior of the members ``rows`` to their cells not yet stored.
+        """Extend the stored posterior of the members ``rows`` to their cells not yet stored,
+        and bring into the free energy every present member it does not count yet.
 
         The posterior of the profiles stays as the last visit left it (the prior of the
         memberships for a member never visited); each new cell takes the law of its block
@@ -528,7 +529,12 @@ class OnlineMixedMembership:
         table = self.profiles
         n_blocks = self.settings.n_blocks
         follows = self._follows()
-        rows = np.unique(rows)
+        # A member who joined without a cell enters the free energy now, with the events:
+        # left out, it would enter at the first pass that visits it, and its prior term,
+        # (alpha - 1) sum_q log theta_iq, would be counted as a move of the algorithm.
+        n_members = self.n_members
+        waiting = np.flatnonzero(self.present.data[:n_members] & ~self.included.data[:n_members])
+        rows = np.union1d(np.asarray(rows, dtype=np.int64), waiting)
         fresh = rows[~self.included.data[rows]]
         if fresh.size:
             log_theta = np.log(np.maximum(self.theta.data[fresh], _TINY))

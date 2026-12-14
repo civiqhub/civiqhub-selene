@@ -204,7 +204,23 @@ S5 and S6 are simulated by the bench but not tested here.
 
 ## Deviations
 
-None yet.
+**1. The instrument of P1 on the stream (14/12/2026, after E3a was read).** The first
+reading of E3a counted 11 decreases of ΔF_algo beyond 1e-9 |F| in 3 360 batches, all at
+batches with a pass. They come from the instrument, not from the estimator. A member who
+joins and is shown nothing has no event that touches it, so the free energy did not count
+it until the first pass visited it; its first term then entered F as a move of the
+algorithm. For such a member q_i is the prior of the profiles, its expected
+log-likelihood and its entropy cancel, and what is left is its prior term
+(α − 1) Σ_q log θ_iq = 0.2 × 3 × log(1/3) = −0.659, for each of them. The instrument now
+counts every present member at its arrival, as part of the data
+(`OnlineMixedMembership._extend`; test
+`test_a_member_who_joins_without_a_cell_does_not_lower_the_algorithmic_part`, which fails
+without the change). `scripts/remeasure_p1.py` measured the 20 streams of E3a again with
+that instrument: 0 decreases in 3 360 batches, the smallest algorithmic change +1.8e-4 |F|.
+The estimator is the same: its final memberships and laws differ from the records of E3a
+by at most 1.2e-10 (on the latent means alone, seed 4 differs by 0.017 on a co-cluster
+whose vote rate sits at its floor of 1e-6, where no vote constrains the mean). The report
+gives both readings: P1 refuted by the first instrument, confirmed by the corrected one.
 
 ## Added after the freeze, read by no verdict
 

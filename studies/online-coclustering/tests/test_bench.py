@@ -18,7 +18,7 @@ from selene_stream.references import Fit, cold_fit
 from selene_stream.run import Plan, run
 from selene_stream.scenarios import arrival_phase, base, stationary
 from selene_stream.simulate import simulate
-from selene_stream.world import Tables
+from selene_stream.world import Rate, Tables
 
 
 def test_decay_rate_and_window_on_a_geometric_sequence() -> None:
@@ -125,6 +125,34 @@ def test_split_of_the_free_energy_on_a_stream() -> None:
     assert {"visited_share", "pass", "label_groups", "label_change"} <= set(result.batches[0])
     share = result.column("visited_share")
     assert ((share >= 0) & (share <= 1)).all()
+
+
+def test_a_member_who_joins_without_a_cell_does_not_lower_the_algorithmic_part() -> None:
+    """Members who join and are shown nothing enter F with the events, not at a pass.
+
+    Their prior term, (alpha - 1) sum_q log theta_iq, is negative: counted when a pass
+    first visits them, it read as a decrease of F by the algorithm (the 11 decreases of the
+    first reading of P1 on the stream, PROTOCOL.md, deviation 1).
+    """
+    world = base(
+        initial_members=30, initial_items=8, member_rate=Rate.constant(8.0), activity_mean=0.02
+    )
+    log, _ = simulate(world, 30.0, seed=3)
+    settings = Settings(n_groups=3, n_blocks=2, estep="exact", pass_every=4)
+    state = OnlineMixedMembership(settings, seed=0)
+    snapshot = log.snapshot(6.0)
+    state.start(snapshot, OnlineMixedMembership.uniform_start(snapshot, settings, seed=0))
+    state.settle(iterations=6, burn_in=2)
+    without_cells = 0
+    for batch in log.batches(1.0, start=6.0):
+        state.apply(batch, track_free_energy=True)
+        after = state.free_energy()
+        assert after - state.free_energy_after_events > -1e-9 * abs(after)
+        present = state.present_members
+        without_cells = max(
+            without_cells, sum(not state.member_cells[row] for row in present.tolist())
+        )
+    assert without_cells > 10
 
 
 def test_setpoints_are_recorded_on_a_stream() -> None:

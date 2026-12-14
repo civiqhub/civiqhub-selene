@@ -484,3 +484,46 @@ def _e7(job: dict[str, Any], target: Path) -> None:
         run(plan, log=log, truth=truth, first_fit=first, cold_cache=cache).save(
             target / f"{variant}.json"
         )
+
+
+def remeasure_p1(seed: int, beta: float, exact_run: Path | None = None) -> dict[str, Any]:
+    """Deviation 1 of PROTOCOL.md: the algorithmic part of the change of F on the stream of
+    E3a, measured again with the instrument that counts a member without cells at its
+    arrival (:meth:`selene_stream.online.OnlineMixedMembership._extend`).
+
+    The estimator is the one of the E3a job (EXACT, same seed, start and settling); with
+    ``exact_run``, the record of that job, the final state is compared with it, to show
+    that the instrument changed the bookkeeping of F and not the estimator.
+    """
+    log, _ = simulate(stationary(), STREAM_HORIZON, seed=seed)
+    first = _first_fit(log, STREAM_START, beta, seed)
+    plan = Plan(settings=_stream_settings("exact", beta=beta), seed=seed)
+    state = OnlineMixedMembership(plan.settings, seed=plan.seed)
+    state.start(log.snapshot(STREAM_START), first.start())
+    state.settle(iterations=plan.settle_iterations, burn_in=plan.settle_burn_in)
+    changes = []
+    for batch in log.batches(plan.width, start=STREAM_START):
+        state.apply(batch, track_free_energy=True)
+        after = state.free_energy()
+        changes.append((after - state.free_energy_after_events) / abs(after))
+    record: dict[str, Any] = {
+        "seed": seed,
+        "beta": beta,
+        "batches": len(changes),
+        "decreases": int(sum(change < -1e-9 for change in changes)),
+        "worst": float(min(changes)),
+    }
+    if exact_run is not None:
+        final = json.loads(exact_run.read_text())["final"]
+        members, items = np.array(final["members"]), np.array(final["items"])
+        tables = Tables(final["vote_rate"], final["latent_mean"], final["latent_spread"])
+        # The law of a cell, not the latent means: a co-cluster whose vote rate sits at its
+        # floor has a latent mean that no vote constrains, and that moves with rounding.
+        record["trajectory_gap"] = float(
+            max(
+                np.abs(state.theta.data[members] - np.array(final["voter_memberships"])).max(),
+                np.abs(state.phi.data[items] - np.array(final["item_memberships"])).max(),
+                np.abs(state.law - tables.state_probabilities()).max(),
+            )
+        )
+    return record

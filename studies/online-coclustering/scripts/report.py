@@ -254,6 +254,16 @@ def report_e3a(raw: Path) -> Record:
     if not ratio:
         return out
     out["P1_stream"] = energy
+    remeasured = raw / "E3a" / "P1_remeasured.json"
+    if remeasured.exists():
+        records = _load(remeasured)
+        out["P1_stream_remeasured"] = {
+            "streams": len(records),
+            "batches": sum(r["batches"] for r in records),
+            "decreases": sum(r["decreases"] for r in records),
+            "worst": min(r["worst"] for r in records),
+            "trajectory_gap": max(r.get("trajectory_gap", float("nan")) for r in records),
+        }
     # P4.
     p4: Record = {}
     for key, entry in zeros.items():
@@ -705,7 +715,15 @@ def _markdown(summary: Record) -> str:
     )
     lines.append("")
     verdicts = [
-        ("P1", summary.get("P1_verdict", "n/a")),
+        (
+            "P1",
+            summary.get("P1_verdict", "n/a")
+            + (
+                f" (first instrument); {summary['P1_verdict_deviation_1']} after deviation 1"
+                if "P1_verdict_deviation_1" in summary
+                else ""
+            ),
+        ),
         ("P2a", summary.get("E2", {}).get("P2a_verdict", "n/a")),
         ("P2b", summary.get("E3b", {}).get("P2b_verdict", "n/a")),
         ("P3", summary.get("E4", {}).get("P3_verdict", "n/a")),
@@ -761,6 +779,15 @@ def _markdown(summary: Record) -> str:
             f"P1 on the stream (ΔF_algo): {energy['batches']} batches, {energy['decreases']} "
             f"decreases beyond 1e-9 |F|, worst relative change {_fmt(energy['worst'], 3)}."
         )
+        again = e3a.get("P1_stream_remeasured")
+        if again:
+            lines.append("")
+            lines.append(
+                f"Measured again after deviation 1 (members without cells counted at their "
+                f"arrival): {again['streams']} streams, {again['batches']} batches, "
+                f"{again['decreases']} decreases, smallest change {_fmt(again['worst'], 3)} |F|; "
+                f"the estimator ends within {_fmt(again['trajectory_gap'], 2)} of the records."
+            )
         lines.append("")
         lines += [
             "| Variant | target zeros | spurious | between | persistence | TV warm / TV cold |",
@@ -883,6 +910,13 @@ def main() -> None:
         summary["P1_verdict"] = (
             "confirmed" if fixed["decreases"] == 0 and stream["decreases"] == 0 else "refuted"
         )
+        again = summary["E3a"].get("P1_stream_remeasured")
+        if again:
+            # Deviation 1 of PROTOCOL.md: the instrument counts members without cells at
+            # their arrival.
+            summary["P1_verdict_deviation_1"] = (
+                "confirmed" if fixed["decreases"] == 0 and again["decreases"] == 0 else "refuted"
+            )
     arguments.out.mkdir(parents=True, exist_ok=True)
     (arguments.out / "summary.json").write_text(json.dumps(summary, indent=1, default=float) + "\n")
     (arguments.out / "REPORT.md").write_text(_markdown(summary))
