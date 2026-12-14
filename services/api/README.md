@@ -15,7 +15,7 @@ Four versions move separately:
 
 | Version | Where it lives | Changes when |
 | --- | --- | --- |
-| Contract | `info.version` of `openapi.yaml`, `1.4.0`; the path prefix `/v1` is its major | the HTTP contract changes |
+| Contract | `info.version` of `openapi.yaml`, `1.4.1`; the path prefix `/v1` is its major | the HTTP contract changes |
 | Service | `version` of [`pyproject.toml`](pyproject.toml) (`selene-api`) | the server changes, for example a compatible fix |
 | Engine | `civiqhub_selene.__version__`, and the SHA-256 of the wheel the image installs | the scientific package changes |
 | Image | the digest of `ghcr.io/civiqhub/civiqhub-selene` | any of the above, or a dependency, changes |

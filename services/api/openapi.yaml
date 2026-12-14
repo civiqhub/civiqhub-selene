@@ -17,7 +17,7 @@
 openapi: 3.1.1
 info:
   title: SELENE service API
-  version: 1.4.0
+  version: 1.4.1
   summary: Internal HTTP contract of the SELENE computation service.
   description: |
     The SELENE service runs computations of the open-source engine `civiqhub-selene` on a

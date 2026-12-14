@@ -103,7 +103,7 @@ The position is exact: the weights are fractions computed from the counts, with 
 
 ## What exists and what is to come
 
-As of the development branch (`develop`), contract 1.4.0 of the service:
+As of the development branch (`develop`), contract 1.4.1 of the service:
 
 | | In the engine | Not yet |
 | --- | --- | --- |
