@@ -256,7 +256,7 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install --upgrade pip
       - run: >-
-          python -m pip install -e ".[blocks]" -e studies/online-coclustering
+          python -m pip install -e ".[blocks,viz]" -e studies/online-coclustering
           --group studies/online-coclustering/pyproject.toml:test
       - name: Test the study
         working-directory: studies/online-coclustering

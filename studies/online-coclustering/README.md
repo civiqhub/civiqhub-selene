@@ -32,6 +32,8 @@ after the experiments, with a contract they will have justified.
 | `polish.py` | The local setpoint: exact EM from the warm state, the rate of EM fitted on its increments, Aitken's extrapolation |
 | `fixed.py` | Experiment E2: a table drawn once from the model, visits imposed from outside |
 | `experiments.py` | The jobs of the protocol (E2, E3a, E3b, E4, E7), run by `scripts/experiments.py`, read by `scripts/report.py` |
+| `live.py` | A stream of timestamped events saved with its truth, and its replay through the online estimator, one frame per batch (deterministic) |
+| `view.py` | The frames drawn in six panels: live in a notebook, or as an animation (GIF, HTML player) |
 
 | Scenario | World | What it probes |
 | --- | --- | --- |
@@ -63,6 +65,29 @@ python scripts/report.py --raw /tmp/raw --out results/experiments
 
 `pytest` takes a few seconds. The demonstration takes about a minute and a half, almost all
 of it in the cold refits of the engine.
+
+## Watch it live
+
+[`notebooks/live.ipynb`](notebooks/live.ipynb) replays one week of a small Project hour by
+hour through the online estimator and redraws, after each batch, the members in the simplex
+of the groups, the propositions in the simplex of the blocks, the opinions of the
+co-clusters against the truth, the stream of events, the distance to the truth and the
+prequential regret. The stream is [`data/live_stream.npz`](data/live_stream.npz) (16 636
+events, 233 members, 104 propositions), drawn once and committed: every run replays the
+same events at the same timestamps, the estimator is seeded, and the animation is the same
+every time.
+
+```bash
+python -m pip install -e ".[viz]" -e studies/online-coclustering --group studies/online-coclustering/pyproject.toml:notebooks
+cd studies/online-coclustering
+jupyter lab notebooks/live.ipynb        # or any notebook front end; about a minute per replay
+python notebooks/run_notebooks.py       # runs it from the top and saves its outputs
+python scripts/live.py --gif build/live/exact.gif   # the same animation without Jupyter
+```
+
+The notebook needs a front end (JupyterLab, VS Code, ...) which the `notebooks` group does
+not install. Its stream has clear tables, where any two groups disagree on two blocks of
+three; the notebook also replays the tables of S0 and lists other streams to try.
 
 ## A demonstration on S0, not a result
 
