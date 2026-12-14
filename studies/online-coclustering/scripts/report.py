@@ -638,6 +638,9 @@ def report_e3b(raw: Path) -> Record:
             if np.isfinite(kappa) and np.isfinite(low) and low < 1
             else float("nan")
         )
+        line["stability_holds"] = bool(
+            np.isfinite(t) and t < 2 and np.isfinite(kappa) and kappa < 1 and line["a"] > 0
+        )
         if variant != "stored-engine":
             if (
                 (np.isfinite(t) and t >= 2)
@@ -829,6 +832,7 @@ def report_e7(raw: Path) -> Record:
             verdict = "confirmed"
         else:
             verdict = "inconclusive"
+        line["verdict_before_controls"] = verdict
         if not line["controls"]["ok"] and verdict != "refuted":
             verdict = "inconclusive"
         line["verdict"] = verdict
@@ -840,6 +844,37 @@ def report_e7(raw: Path) -> Record:
         if len(values) == 1
         else "mixed: " + ", ".join(f"{k} {v}" for k, v in verdicts.items())
     )
+    return out
+
+
+def _readings(summary: Record) -> dict[str, str]:
+    """What a verdict leaves out, when the records show it: written by no rule of the
+    protocol, only from conditions on the records."""
+    out: dict[str, str] = {}
+    e3b = summary.get("E3b", {})
+    lines = [v for k, v in e3b.items() if isinstance(v, dict) and "verdict" in v]
+    if (
+        lines
+        and all(v.get("stability_holds") for v in lines)
+        and e3b.get("P2b_verdict") == "refuted"
+    ):
+        out["P2b"] = (
+            "stability holds everywhere (no drift, κ̂ < 1, a > 0); the refutation bears on κ̂ "
+            "from a regression on a plateau (see the controls of P2b)"
+        )
+    e7 = summary.get("E7", {})
+    variants = [e7[k] for k in ("exact", "stored") if isinstance(e7.get(k), dict)]
+    if variants and all(
+        v.get("verdict") == "inconclusive"
+        and v.get("verdict_before_controls") == "confirmed"
+        and v.get("controls_failed")
+        and all(p["e"] < p["e_full"] for p in v["controls_failed"])
+        for v in variants
+    ):
+        out["P7"] = (
+            "inconclusive (instrument): effect in the predicted direction, underestimated by "
+            "the instrument where its control fails"
+        )
     return out
 
 
@@ -872,8 +907,9 @@ def _markdown(summary: Record) -> str:
         ("P6", summary.get("E2", {}).get("P6_verdict", "n/a")),
         ("P7", summary.get("E7", {}).get("P7_verdict", "n/a")),
     ]
-    lines += ["| Prediction | Verdict |", "| --- | --- |"]
-    lines += [f"| {name} | {verdict} |" for name, verdict in verdicts]
+    readings = _readings(summary)
+    lines += ["| Prediction | Verdict | Reading, by no rule |", "| --- | --- | --- |"]
+    lines += [f"| {name} | {verdict} | {readings.get(name, '')} |" for name, verdict in verdicts]
     lines.append("")
     e2 = summary.get("E2", {})
     if e2.get("P2a"):
