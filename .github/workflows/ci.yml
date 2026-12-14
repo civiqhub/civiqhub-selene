@@ -242,6 +242,26 @@ jobs:
         working-directory: studies/coclustering-vs-hdbscan
         run: pytest
 
+  # The synthetic study of studies/online-coclustering: the simulator of streams of votes
+  # and the online estimator, on the engine alone. Its demonstration is not run here.
+  study-online:
+    name: study online co-clustering
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --upgrade pip
+      - run: >-
+          python -m pip install -e ".[blocks,viz]" -e studies/online-coclustering
+          --group studies/online-coclustering/pyproject.toml:test
+      - name: Test the study
+        working-directory: studies/online-coclustering
+        run: pytest
+
   # selene-bench (bench/): its tests on the locked runtime, then its image, built once, smoke
   # tested as tools-mks runs it, scanned, and uploaded for publish-image.yml to push as is.
   bench:
