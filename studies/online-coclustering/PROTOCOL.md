@@ -205,3 +205,21 @@ S5 and S6 are simulated by the bench but not tested here.
 ## Deviations
 
 None yet.
+
+## Added after the freeze, read by no verdict
+
+On 14/12/2026, while the confirmatory runs were going and before any of them was read, the
+report gained three measures that no verdict reads, asked for by the authors of the
+predictions:
+
+* next to e, the J gain of polishing per shown cell (`objective_per_cell_pol` minus
+  `objective_per_cell_start`, already recorded at every setpoint): a large e with a small
+  gain means a slow but harmless stretch of J, which reads as a problem of identifiability
+  rather than of stability;
+* in E3b, the rate ρ̂ of each stable setpoint of the second half (median and 10th and 90th
+  percentiles), since κ depends on the moment and the reference of P2b only has the rate
+  at the end of the run;
+* in E3b, the bound κ_low given by the median of these rates and the share of cells
+  visited, and the ratio of 1 − κ̂ to 1 − κ_low.
+
+The records, the thresholds and the verdicts are unchanged.

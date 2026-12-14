@@ -21,6 +21,8 @@ from typing import Any
 
 import numpy as np
 
+from selene_stream.experiments import kappa_bounds
+
 Record = dict[Any, Any]
 
 
@@ -391,6 +393,54 @@ def _controls(runs: list[Record]) -> Record:
     }
 
 
+def _gain(point: Record) -> float:
+    """What polishing gains on J, per shown cell: small means the warm state sits on a flat
+    stretch of J, slow but harmless."""
+    return float(point["objective_per_cell_pol"] - point["objective_per_cell_start"])
+
+
+def _descriptive(runs: list[Record], pass_every: int | None) -> Record:
+    """Measures read next to e but by no verdict (asked after the freeze; PROTOCOL.md).
+
+    On the usable setpoints of the second half of each run: the J gain of polishing, the
+    rate rho of each stable setpoint, and with ``pass_every`` the bound kappa_low that each
+    of these rates gives with the share of cells visited in that half.
+    """
+    gains, rhos, lows, stable, total = [], [], [], 0, 0
+    for run in runs:
+        batches, _e, _delta, usable, _times = _setpoints(run)
+        if not batches.size:
+            continue
+        half = (batches > batches.max() / 2) & usable
+        points = [p for p, keep in zip(run["setpoints"], half, strict=True) if keep]
+        if not points:
+            continue
+        gains.append(float(np.mean([_gain(p) for p in points])))
+        later = [b for b in run["batches"] if b["batch"] > batches.max() / 2]
+        share = float(np.mean([b["visited_share"] for b in later])) if later else float("nan")
+        for p in points:
+            total += 1
+            if p["stable"] and np.isfinite(p["rho"]) and p["rho"] < 1:
+                stable += 1
+                rhos.append(float(p["rho"]))
+                if pass_every:
+                    lows.append(kappa_bounds(float(p["rho"]), share, pass_every)[0])
+    out: Record = {
+        "polish_gain_per_cell": _mean_se(gains),
+        "setpoints": total,
+        "setpoints_stable": stable,
+    }
+    if rhos:
+        out["rho_setpoints"] = {
+            "median": float(np.median(rhos)),
+            "p10": float(np.percentile(rhos, 10)),
+            "p90": float(np.percentile(rhos, 90)),
+        }
+    if lows:
+        out["kappa_low_setpoints_median"] = float(np.median(lows))
+    return out
+
+
 def report_e3b(raw: Path) -> Record:
     out: Record = {}
     groups: Record = defaultdict(list)
@@ -443,7 +493,14 @@ def report_e3b(raw: Path) -> Record:
             "ratio_to_reference": ratio,
             "e_mean_second_half": _mean_se(e_means),
             "controls": _controls([run for _, run in runs]),
+            "descriptive": _descriptive([run for _, run in runs], pass_every),
         }
+        low = line["descriptive"].get("kappa_low_setpoints_median", float("nan"))
+        line["descriptive"]["ratio_to_kappa_low_setpoints"] = (
+            (1 - kappa) / (1 - low)
+            if np.isfinite(kappa) and np.isfinite(low) and low < 1
+            else float("nan")
+        )
         if variant != "stored-engine":
             if (
                 (np.isfinite(t) and t >= 2)
@@ -558,6 +615,16 @@ def report_e4(raw: Path) -> Record:
         verdict = "inconclusive"
     out["P3_verdict"] = verdict
     out["P3_truth_tv"] = {f"{s}-{f}": _mean_se(v) for (s, f), v in truth_tv.items()}
+    out["P3_polish_gain"] = {
+        f"{s}-{f}": _mean_se(
+            [
+                float(np.mean([_gain(p) for p in run["setpoints"] if not p["flagged"]]))
+                for run in v
+                if any(not p["flagged"] for p in run["setpoints"])
+            ]
+        )
+        for (s, f), v in runs_by_floor.items()
+    }
     return out
 
 
@@ -565,6 +632,7 @@ def report_e7(raw: Path) -> Record:
     out: Record = {}
     during: Record = defaultdict(dict)
     labels: Record = defaultdict(dict)
+    polish_gain: Record = defaultdict(dict)
     gap: Record = defaultdict(dict)
     runs: Record = defaultdict(list)
     for job in _jobs(raw, "E7"):
@@ -575,6 +643,7 @@ def report_e7(raw: Path) -> Record:
             runs[variant].append(run)
             points = [p for p in run["setpoints"] if p["time"] <= 120.0 + 1e-9 and not p["flagged"]]
             during[(variant, order)][spec["seed"]] = float(np.mean([p["e"] for p in points]))
+            polish_gain[(variant, order)][spec["seed"]] = float(np.mean([_gain(p) for p in points]))
             labels[(variant, order)][spec["seed"]] = sum(
                 bool(b.get("label_change")) for b in run["batches"] if b["time"] <= 120.0 + 1e-9
             )
@@ -605,6 +674,8 @@ def report_e7(raw: Path) -> Record:
                 np.mean([g > 0.01 for g in gap[(variant, "random")].values()])
             ),
             "controls": _controls(runs[variant]),
+            "polish_gain_sorted": _mean_se(list(polish_gain[(variant, "sorted")].values())),
+            "polish_gain_random": _mean_se(list(polish_gain[(variant, "random")].values())),
         }
         if abs(diff) <= se:
             verdict = "refuted"
@@ -722,6 +793,28 @@ def _markdown(summary: Record) -> str:
                 f"{line.get('verdict', 'exploratory')} |"
             )
         lines.append("")
+        lines += [
+            "Read next to e, by no verdict (asked after the freeze): the J gain of polishing per",
+            "shown cell (small: the warm state sits on a flat stretch of J, slow but harmless),",
+            "the rate ρ̂ of the stable setpoints of the second half, and the bound κ_low that",
+            "their median gives with the share of cells visited.",
+            "",
+            "| Configuration | J gain per cell | stable setpoints | ρ̂ median [p10, p90] | κ_low (setpoints) | 1 − κ̂ / 1 − κ_low |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ]
+        for key, line in e3b.items():
+            if not isinstance(line, dict) or "descriptive" not in line:
+                continue
+            d = line["descriptive"]
+            rho = d.get("rho_setpoints", {})
+            lines.append(
+                f"| {key} | {_fmt(d['polish_gain_per_cell'][0], 4)} ± {_fmt(d['polish_gain_per_cell'][1], 2)} | "
+                f"{d['setpoints_stable']}/{d['setpoints']} | {_fmt(rho.get('median', float('nan')), 4)} "
+                f"[{_fmt(rho.get('p10', float('nan')), 4)}, {_fmt(rho.get('p90', float('nan')), 4)}] | "
+                f"{_fmt(d.get('kappa_low_setpoints_median', float('nan')), 5)} | "
+                f"{_fmt(d['ratio_to_kappa_low_setpoints'], 3)} |"
+            )
+        lines.append("")
     e4 = summary.get("E4", {})
     if e4.get("P3_table"):
         lines += ["## P3: the floor on the member step under drift (E4)", ""]
@@ -737,17 +830,34 @@ def _markdown(summary: Record) -> str:
                 + " |"
             )
         lines.append("")
+        gains = e4.get("P3_polish_gain", {})
+        if gains:
+            lines += [
+                "J gain of polishing per shown cell, read next to e by no verdict:",
+                "",
+                "| Drift share | " + " | ".join(f"γ_min = {f}" for f in floors) + " |",
+                "| --- |" + " --- |" * len(floors),
+            ]
+            for share in e4["P3_table"]:
+                cells = [gains.get(f"{share}-{f}", (float("nan"), float("nan"), 0)) for f in floors]
+                lines.append(
+                    f"| {share} | "
+                    + " | ".join(f"{_fmt(c[0], 4)} ± {_fmt(c[1], 2)}" for c in cells)
+                    + " |"
+                )
+            lines.append("")
     e7 = summary.get("E7", {})
     if e7.get("exact"):
         lines += ["## P7: arrival order (E7)", ""]
         lines += [
-            "| Variant | e sorted | e random | label changes sorted / random | J gap sorted / random | verdict |",
-            "| --- | --- | --- | --- | --- | --- |",
+            "| Variant | e sorted | e random | J gain of polishing sorted / random | label changes sorted / random | J gap sorted / random | verdict |",
+            "| --- | --- | --- | --- | --- | --- | --- |",
         ]
         for variant in ("exact", "stored"):
             line = e7[variant]
             lines.append(
                 f"| {variant} | {_fmt(line['e_sorted'][0], 3)} | {_fmt(line['e_random'][0], 3)} | "
+                f"{_fmt(line['polish_gain_sorted'][0], 4)} / {_fmt(line['polish_gain_random'][0], 4)} | "
                 f"{_fmt(line['label_changes_sorted'][0], 3)} / {_fmt(line['label_changes_random'][0], 3)} | "
                 f"{_fmt(line['gap_sorted'][0], 3)} / {_fmt(line['gap_random'][0], 3)} | {line['verdict']} |"
             )
