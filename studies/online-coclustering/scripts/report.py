@@ -192,6 +192,73 @@ def _run(path: Path) -> Record:
     return data
 
 
+def _p5_rule(p5: Record) -> str:
+    """The rule of P5 on the mean ratios TV(warm) / TV(cold), by ``beta{b}-{variant}``."""
+    nan = (float("nan"), float("nan"), 0)
+    must = [
+        "beta1.0-stored",
+        "beta1.0-exact",
+        "beta1.2-stored",
+        "beta1.2-exact",
+        "beta1.2-recomputed",
+    ]
+    if any(
+        p5.get(k, nan)[0] > 1.5
+        for k in ("beta1.0-stored", "beta1.0-exact", "beta1.2-stored", "beta1.2-exact")
+    ):
+        return "refuted"
+    if all(p5.get(k, nan)[0] <= 1.1 for k in must):
+        return "confirmed"
+    return "inconclusive"
+
+
+def _weighted_p5(raw: Path) -> Record:
+    """Added after the freeze, read by no verdict: the ratios of P5 with the TV weighted by
+    the mass of the co-clusters (``scripts/p5_weighted.py``), and the rule of P5 applied to
+    them."""
+    path = raw / "E3a" / "P5_weighted.json"
+    if not path.exists():
+        return {}
+    records = _load(path)
+    ratios: Record = defaultdict(lambda: defaultdict(list))
+    reproduced = 0.0
+    for record in records:
+        names = [name for name in record if isinstance(record[name], dict)]
+        for name in names:
+            entry = record[name]
+            reproduced = max(reproduced, abs(entry["plain"] - entry["plain_recorded"]))
+            if name == "cold":
+                continue
+            key = f"beta{record['beta']}-{name}"
+            for kind in ("plain", "weighted", "weighted_own"):
+                ratios[key][kind].append(entry[kind] / record["cold"][kind])
+    means = {
+        key: {kind: _mean_se(values) for kind, values in kinds.items()}
+        for key, kinds in ratios.items()
+    }
+    return {
+        "ratios": means,
+        "rule": {
+            kind: _p5_rule({key: line[kind] for key, line in means.items()})
+            for kind in ("plain", "weighted", "weighted_own")
+        },
+        "reproduced_within": reproduced,
+        "jobs": len(records),
+    }
+
+
+def _edges(final: Record, floor: float = 1e-5, spread: float = 0.3) -> dict[str, int]:
+    """The co-clusters of a final state on an edge of the domain of the response model: a
+    vote rate at its floor or ceiling (``min_probability``), a spread at ``min_spread``."""
+    rate = np.asarray(final["vote_rate"], dtype=np.float64)
+    width = np.asarray(final["latent_spread"], dtype=np.float64)
+    return {
+        "vote_rate_floor": int((rate <= floor).sum()),
+        "vote_rate_ceiling": int((rate >= 1.0 - floor).sum()),
+        "spread_floor": int((width <= spread + 1e-9).sum()),
+    }
+
+
 def report_e3a(raw: Path) -> Record:
     out: Record = {}
     energy = {"batches": 0, "decreases": 0, "worst": float("inf"), "data_min": float("inf")}
@@ -201,6 +268,7 @@ def report_e3a(raw: Path) -> Record:
     ratio: Record = defaultdict(list)
     polish_info: Record = defaultdict(list)
     tv_cold_vs_cells: list[tuple[float, float]] = []
+    edges: Record = defaultdict(lambda: defaultdict(int))
     beta12_zero_warm = 0
     for job in _jobs(raw, "E3a"):
         spec = _load(job / "job.json")
@@ -237,6 +305,11 @@ def report_e3a(raw: Path) -> Record:
             )
             last = checkpoints[-1]
             ratio[key].append(last["tables_warm"] / last["tables_cold"])
+            found = _edges(run["final"])
+            edges[key]["runs"] += 1
+            for name, count in found.items():
+                edges[key][name] += count
+                edges[key][f"runs_{name}"] += int(count > 0)
             if beta == 1.2:
                 beta12_zero_warm += sum(c.get("zeros_warm", 0) for c in later)
             if variant == "exact":
@@ -338,22 +411,9 @@ def report_e3a(raw: Path) -> Record:
     p5: Record = defaultdict(lambda: (float("nan"), float("nan"), 0))
     p5.update({key: _mean_se(values) for key, values in ratio.items()})
     out["P5"] = dict(p5)
-    must = [
-        "beta1.0-stored",
-        "beta1.0-exact",
-        "beta1.2-stored",
-        "beta1.2-exact",
-        "beta1.2-recomputed",
-    ]
-    if any(
-        p5[k][0] > 1.5
-        for k in ("beta1.0-stored", "beta1.0-exact", "beta1.2-stored", "beta1.2-exact")
-    ):
-        out["P5_verdict"] = "refuted"
-    elif all(p5[k][0] <= 1.1 for k in must):
-        out["P5_verdict"] = "confirmed"
-    else:
-        out["P5_verdict"] = "inconclusive"
+    out["P5_verdict"] = _p5_rule(p5)
+    out["P5_weighted"] = _weighted_p5(raw)
+    out["edges"] = {key: dict(value) for key, value in edges.items()}
     cells = np.array([c for c, _ in tv_cold_vs_cells], dtype=np.float64)
     tv = np.array([t for _, t in tv_cold_vs_cells], dtype=np.float64)
     out["P5_slope_tv_cold"] = (
@@ -803,6 +863,56 @@ def _markdown(summary: Record) -> str:
         lines.append("")
         lines.append("Zeros are per checkpoint, mean over seeds.")
         lines.append("")
+        weighted = e3a.get("P5_weighted") or {}
+        if weighted:
+            lines += [
+                "Read by no verdict (asked after the freeze, once E3a had been read): the TV of P5",
+                "is the plain mean over the Q × L co-clusters. Weighted by the mass of the",
+                "co-clusters, under the truth (the same weights for warm and cold) or under the fit",
+                "itself (no weight for a co-cluster the fit leaves empty), the ratios become:",
+                "",
+                "| Variant | plain | weighted by the truth | weighted by the fit |",
+                "| --- | --- | --- | --- |",
+            ]
+            for key, line in sorted(weighted["ratios"].items()):
+                lines.append(
+                    f"| {key} | {_fmt(line['plain'][0], 3)} ± {_fmt(line['plain'][1], 2)} | "
+                    f"{_fmt(line['weighted'][0], 3)} ± {_fmt(line['weighted'][1], 2)} | "
+                    f"{_fmt(line['weighted_own'][0], 3)} ± {_fmt(line['weighted_own'][1], 2)} |"
+                )
+            rule = weighted["rule"]
+            lines += [
+                "",
+                f"The rule of P5 would read {rule['plain']} (plain), {rule['weighted']} (weighted "
+                f"by the truth), {rule['weighted_own']} (weighted by the fit). The cold refits of "
+                f"the last checkpoint, computed again, give the recorded TV within "
+                f"{_fmt(weighted['reproduced_within'], 2)}.",
+                "",
+            ]
+        edges = e3a.get("edges") or {}
+        if edges:
+            lines += [
+                "Edges of the domain at 216 h (final states; runs with at least one co-cluster",
+                "there): a vote rate at the floor 1e-6 or the ceiling 1 − 1e-6 of the engine, a",
+                "spread at its floor 0.3.",
+                "",
+                "| Variant | runs | vote rate at the floor | at the ceiling | spread at the floor |",
+                "| --- | --- | --- | --- | --- |",
+            ]
+            for key, line in sorted(edges.items()):
+                lines.append(
+                    f"| {key} | {line.get('runs', 0)} | {line.get('runs_vote_rate_floor', 0)} | "
+                    f"{line.get('runs_vote_rate_ceiling', 0)} | {line.get('runs_spread_floor', 0)} |"
+                )
+            lines += [
+                "",
+                "A co-cluster without votes leaves its latent mean and spread free: J is flat in",
+                "that direction, and the floors of the engine keep the state in a compact set, as",
+                "the projection or truncation of stochastic approximation does (β > 1 plays the",
+                "part of the prior). The TV of P5 is taken on the laws of a cell, where that free",
+                "mean weighs at most its vote rate.",
+                "",
+            ]
     e3b = summary.get("E3b", {})
     if e3b:
         lines += ["## P2b: input-to-state stability (E3b)", ""]

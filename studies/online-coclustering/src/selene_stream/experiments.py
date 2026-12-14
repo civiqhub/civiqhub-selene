@@ -34,12 +34,13 @@ from typing import Any
 import numpy as np
 
 from civiqhub_selene.blocks._arrays import FloatArray, IntArray
+from selene_stream.align import match
 from selene_stream.events import EventLog, Snapshot
 from selene_stream.fixed import fixed_table, follow, visit_plan
 from selene_stream.observe import Cold
 from selene_stream.online import OnlineMixedMembership, Settings, Start
 from selene_stream.polish import decay_rate, polish
-from selene_stream.references import Fit, cold_fit
+from selene_stream.references import Fit, cold_fit, truth_parameters
 from selene_stream.run import Plan, run
 from selene_stream.scenarios import arrival_phase, drift, stationary
 from selene_stream.simulate import simulate
@@ -62,6 +63,7 @@ E2_CAP_SAMPLED = 2000
 E2_ENERGY_BATCHES = 60
 
 STREAM_HORIZON, STREAM_START = 216.0, 48.0
+STREAM_VARIANTS = ("exact", "stored", "recomputed")
 E3B_POLISH_EVERY = 6
 E4_SHARES = (0.0, 0.2, 0.5, 1.0)
 E4_FLOORS = (0.0, 0.02, 0.05, 0.1, 0.2)
@@ -343,7 +345,7 @@ def _e3a(job: dict[str, Any], target: Path) -> None:
     log, truth = simulate(stationary(), STREAM_HORIZON, seed=seed)
     first = _first_fit(log, STREAM_START, beta, seed)
     cache: dict[float, Cold] = {}
-    for variant in ("exact", "stored", "recomputed"):
+    for variant in STREAM_VARIANTS:
         plan = Plan(
             settings=_stream_settings(variant, beta=beta),
             horizon=STREAM_HORIZON,
@@ -527,3 +529,92 @@ def remeasure_p1(seed: int, beta: float, exact_run: Path | None = None) -> dict[
             )
         )
     return record
+
+
+def p5_weighted(seed: int, beta: float, job: Path) -> dict[str, Any]:
+    """Added after the freeze, read by no verdict: the TV of P5 weighted by the mass of the
+    co-clusters.
+
+    The TV of P5 is the plain mean over the Q x L co-clusters. A co-cluster that holds
+    almost no cell weighs as much as the others there, although the data barely constrain
+    its table. Here each co-cluster weighs its expected number of shown cells under the
+    truth, the sum over the shown cells (i, j) of ``theta*_iq phi*_jl``: the same weights for
+    the warm states and the cold reference (``weighted``). ``weighted_own`` weighs each
+    co-cluster by its mass under the fit itself, which gives no weight to a co-cluster the
+    fit leaves empty. The matching is the one of P5.
+
+    The cold reference of the last checkpoint is computed again as in the job (seed plus
+    the batches done, polished by exact EM); its plain TV is returned next to the recorded
+    one, which checks that the refit is reproduced. The warm states are the final states
+    of ``job``.
+    """
+    log, truth = simulate(stationary(), STREAM_HORIZON, seed=seed)
+    snapshot = log.snapshot(STREAM_HORIZON)
+    true_fit = truth_parameters(truth, snapshot)
+    weights = np.einsum(
+        "ij,iq,jl->ql",
+        snapshot.shown.astype(np.float64),
+        true_fit.voter_memberships,
+        true_fit.item_memberships,
+    )
+    weights = weights / weights.sum()
+    true_laws = true_fit.tables.state_probabilities()
+    runs = {name: json.loads((job / f"{name}.json").read_text()) for name in STREAM_VARIANTS}
+    last = runs["exact"]["checkpoints"][-1]
+    raw = cold_fit(
+        snapshot,
+        *SHAPE,
+        seed=seed + int(last["batch"]),
+        voter_concentration=ALPHA,
+        item_concentration=beta,
+    )
+    fits = {
+        "cold": polish(
+            snapshot,
+            raw,
+            voter_concentration=ALPHA,
+            item_concentration=beta,
+            iterations=5000,
+            tolerance=1e-10,
+        ).fit
+    }
+    recorded = {"cold": float(last["tables_cold"])}
+    for name, record in runs.items():
+        final = record["final"]
+        items = {int(item): k for k, item in enumerate(final["items"])}
+        members = {int(member): k for k, member in enumerate(final["members"])}
+        item_rows = np.array([items[int(item)] for item in snapshot.items], dtype=np.int64)
+        member_rows = np.array(
+            [members[int(member)] for member in snapshot.members], dtype=np.int64
+        )
+        fits[name] = Fit(
+            voter_memberships=np.array(final["voter_memberships"])[member_rows],
+            item_memberships=np.array(final["item_memberships"])[item_rows],
+            tables=Tables(final["vote_rate"], final["latent_mean"], final["latent_spread"]),
+        )
+        recorded[name] = float(record["checkpoints"][-1]["tables_warm"])
+    out: dict[str, Any] = {"seed": seed, "beta": beta, "weights": weights.tolist()}
+    for name, fit in fits.items():
+        matching = match(
+            fit.tables, fit.item_memberships, true_fit.tables, true_fit.item_memberships
+        )
+        groups = np.array(matching.groups, dtype=np.int64)
+        blocks = np.array(matching.blocks, dtype=np.int64)
+        laws = fit.tables.state_probabilities()[groups][:, blocks]
+        by_cell = 0.5 * np.abs(laws - true_laws).sum(axis=-1)
+        own = np.einsum(
+            "ij,iq,jl->ql",
+            snapshot.shown.astype(np.float64),
+            fit.voter_memberships,
+            fit.item_memberships,
+        )[groups][:, blocks]
+        own = own / own.sum()
+        out[name] = {
+            "plain": float(by_cell.mean()),
+            "plain_recorded": recorded[name],
+            "weighted": float((weights * by_cell).sum()),
+            "weighted_own": float((own * by_cell).sum()),
+            "by_cocluster": by_cell.tolist(),
+            "own_mass": own.tolist(),
+        }
+    return out

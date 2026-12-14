@@ -239,3 +239,24 @@ predictions:
   visited, and the ratio of 1 − κ̂ to 1 − κ_low.
 
 The records, the thresholds and the verdicts are unchanged.
+
+Later the same day, once E3a had been read (its partial reading gave P5 inconclusive), the
+report gained two more measures that no verdict reads, asked for by the same authors:
+
+* the ratios of P5 with the TV weighted by the mass of the co-clusters, under the truth
+  (the same weights for warm and cold) and under the fit itself (no weight for a
+  co-cluster the fit leaves empty). `scripts/p5_weighted.py` computes again the cold
+  refit of the last checkpoint for that. A co-cluster without votes leaves its latent mean
+  free, and the plain mean weighs it like the others. The report prints the rule of P5
+  applied to these ratios next to the verdict, which stays the one of the plain TV;
+* the count of the final states on an edge of the domain of the response model: a vote
+  rate at the floor or the ceiling of the engine (1e-6), a spread at its floor (0.3).
+
+Reproducibility, checked the same day on seed 4, β = 1.2, EXACT. With the same code and
+the same number of BLAS threads, a run ends in the same state bit for bit: twice with one
+thread, twice with four, and the code of the job (before deviation 1) gives the record of
+the job again. The warm trajectory does not depend on the number of threads. The cold
+refit does, by up to 5e-7 in TV between one thread and four, since OpenBLAS splits the
+large products by thread. Between the code before and after deviation 1, the memberships
+differ by 1e-12 and the laws of the cells by 1e-13, but the latent mean of the co-cluster
+of seed 4 that holds no votes moves by 0.017: no vote constrains it, so rounding sets it.
