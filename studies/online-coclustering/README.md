@@ -28,6 +28,10 @@ after the experiments, with a contract they will have justified.
 | `align.py` | Matching the groups and blocks of an estimate to the truth (exhaustive over `Q! L!`), and the errors after matching |
 | `observe.py` | Measures at every batch (load, prequential score and regret, effective gain of the shared tables, edge of the domain, free energy) and at checkpoints (objective per shown cell of warm, cold and truth; errors against the truth) |
 | `run.py` | One run: simulate, fit the first snapshot, settle, apply the batches, record; JSON in and out |
+| `responses.py` | The engine's ordinal probit with an exact M step (its inner EM run to convergence, accelerated by SQUAREM) |
+| `polish.py` | The local setpoint: exact EM from the warm state, the rate of EM fitted on its increments, Aitken's extrapolation |
+| `fixed.py` | Experiment E2: a table drawn once from the model, visits imposed from outside |
+| `experiments.py` | The jobs of the protocol (E2, E3a, E3b, E4, E7), run by `scripts/experiments.py`, read by `scripts/report.py` |
 
 | Scenario | World | What it probes |
 | --- | --- | --- |
@@ -53,6 +57,8 @@ python -m pip install -e ".[viz]" -e studies/online-coclustering --group studies
 cd studies/online-coclustering
 pytest
 python scripts/demo.py --out results/demo
+python scripts/experiments.py E2 --out /tmp/raw --workers 4   # likewise E3a, E3b, E4, E7
+python scripts/report.py --raw /tmp/raw --out results/experiments
 ```
 
 `pytest` takes a few seconds. The demonstration takes about a minute and a half, almost all
@@ -60,8 +66,9 @@ of it in the cold refits of the engine.
 
 ## A demonstration on S0, not a result
 
-The protocol of the experiments is written before their runs, as in
-`studies/coclustering-vs-hdbscan/`; it is not in this version. The demonstration only shows
+The protocol of the experiments is [PROTOCOL.md](PROTOCOL.md), with the frozen predictions
+in [PREDICTIONS.md](PREDICTIONS.md), both written before the confirmatory runs. The
+demonstration predates them and uses the engine's own M step. It only shows
 what the bench records: one week of a Project with Q = L = 3, started from the engine's fit
 of the first two days, then followed hour by hour by three online estimators on the same
 events, with a cold refit of the engine every day as the oracle. Its table is

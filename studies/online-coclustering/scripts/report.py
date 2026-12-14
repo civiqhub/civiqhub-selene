@@ -1,0 +1,783 @@
+# Copyright 2026 CiviqHub SAS
+# SPDX-License-Identifier: Apache-2.0
+# ruff: noqa: E501, RUF001
+
+"""Read the raw records of the experiments and compute the verdicts of PROTOCOL.md.
+
+    python scripts/report.py --raw /path/to/raw --out results/experiments
+
+Writes ``summary.json`` (every number behind a verdict) and ``REPORT.md`` (the verdicts and
+their tables). Each verdict is ``confirmed``, ``refuted`` or ``inconclusive``, by the
+thresholds of PREDICTIONS.md, read as PROTOCOL.md says.
+"""
+
+import argparse
+import itertools
+import json
+import math
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+Record = dict[Any, Any]
+
+
+def _load(path: Path) -> Any:
+    return json.loads(path.read_text())
+
+
+def _jobs(raw: Path, experiment: str) -> list[Path]:
+    folder = raw / experiment
+    if not folder.exists():
+        return []
+    return sorted(p for p in folder.iterdir() if (p / "job.json").exists())
+
+
+def _mean_se(values: list[float]) -> tuple[float, float, int]:
+    array = np.array([v for v in values if np.isfinite(v)], dtype=np.float64)
+    if array.size == 0:
+        return float("nan"), float("nan"), 0
+    se = float(array.std(ddof=1) / math.sqrt(array.size)) if array.size > 1 else float("nan")
+    return float(array.mean()), se, int(array.size)
+
+
+def _fmt(value: float, digits: int = 4) -> str:
+    if value is None or not np.isfinite(value):
+        return "n/a"
+    return f"{value:.{digits}g}"
+
+
+def _decay(values: np.ndarray) -> float:
+    positive = values > 0
+    if positive.sum() < 3:
+        return float("nan")
+    index = np.flatnonzero(positive).astype(np.float64)
+    return float(np.exp(np.polyfit(index, np.log(values[positive]), 1)[0]))
+
+
+# E2 ----------------------------------------------------------------------------------------
+
+
+def report_e2(raw: Path) -> Record:
+    rows = [_load(job / "e2.json") for job in _jobs(raw, "E2")]
+    out: Record = {"jobs": len(rows)}
+    if not rows:
+        return out
+    # P1 on the fixed table.
+    energy = [e for row in rows for e in row["energy"]]
+    steps = sum(e["steps"] for e in energy)
+    decreases = sum(e["decreases"] for e in energy)
+    worst = min((e["min_relative_change"] for e in energy), default=float("nan"))
+    out["P1_fixed"] = {"runs": len(energy), "steps": steps, "decreases": decreases, "worst": worst}
+    # P2a.
+    p2a: Record = {}
+    for row in rows:
+        if row["cells"] != 10:
+            continue
+        for config in row["configs"]:
+            key = f"R{config['pass_every']}-{config['activity']}-{config['estep']}"
+            entry = p2a.setdefault(key, defaultdict(list))
+            entry["stable"].append(bool(row["stable"]))
+            for name in ("r", "r_low", "kappa", "kappa_period", "kappa_low", "kappa_high"):
+                entry[name].append(config.get(name, float("nan")))
+            entry["rho"].append(row["rho"])
+            entry["f_bar"].append(config["f_bar"])
+            entry["reached"].append(bool(config.get("reached", True)))
+    table: Record = {}
+    verdicts = []
+    for key, entry in sorted(p2a.items()):
+        stable = np.array(entry["stable"])
+        chosen = [v for v, s in zip(entry["r"], stable, strict=True) if s]
+        lows = [v for v, s in zip(entry["r_low"], stable, strict=True) if s]
+        r, r_se, n = _mean_se(chosen)
+        r_low, _, _ = _mean_se(lows)
+        line = {
+            "r": r,
+            "r_se": r_se,
+            "r_low": r_low,
+            "seeds_stable": n,
+            "seeds": len(entry["r"]),
+            "rho": _mean_se(entry["rho"])[0],
+            "kappa": _mean_se(entry["kappa"])[0],
+            "kappa_period": _mean_se(entry["kappa_period"])[0],
+            "kappa_low": _mean_se(entry["kappa_low"])[0],
+            "kappa_high": _mean_se(entry["kappa_high"])[0],
+            "f_bar": _mean_se(entry["f_bar"])[0],
+            "all_reached": all(entry["reached"]),
+            "share_inside": float(
+                np.mean([0.5 <= a <= 2 * b for a, b in zip(chosen, lows, strict=True)])
+            )
+            if chosen
+            else float("nan"),
+        }
+        table[key] = line
+        if key.endswith("exact") and n > 0:
+            if r < 1 / 3 or r > 3 * r_low:
+                verdicts.append("refuted")
+            elif 0.5 <= r <= 2 * r_low:
+                verdicts.append("confirmed")
+            else:
+                verdicts.append("inconclusive")
+    out["P2a"] = table
+    out["P2a_verdict"] = (
+        "refuted"
+        if "refuted" in verdicts
+        else "confirmed"
+        if verdicts and all(v == "confirmed" for v in verdicts)
+        else "inconclusive"
+    )
+    # P6.
+    levels: Record = {}
+    for row in rows:
+        config = next(
+            c
+            for c in row["configs"]
+            if c["pass_every"] == 5 and c["activity"] == "uniform" and c["estep"] == "exact"
+        )
+        entry = levels.setdefault(row["cells"], defaultdict(list))
+        entry["stable"].append(bool(row["stable"]))
+        entry["one_minus_rho"].append(1 - row["rho"] if row["stable"] else float("nan"))
+        entry["one_minus_kappa"].append(1 - config["kappa"] if row["stable"] else float("nan"))
+        entry["one_minus_rho_engine"].append(1 - row["rho_engine"])
+        entry["seed"].append(row["seed"])
+    p6: Record = {}
+    for cells in sorted(levels):
+        entry = levels[cells]
+        p6[str(cells)] = {
+            "one_minus_rho": _mean_se(entry["one_minus_rho"]),
+            "one_minus_kappa": _mean_se(entry["one_minus_kappa"]),
+            "one_minus_rho_engine": _mean_se(entry["one_minus_rho_engine"]),
+            "stable_share": float(np.mean(entry["stable"])),
+        }
+    out["P6"] = p6
+    ordered = sorted(levels)
+    unstable = any(np.mean(levels[c]["stable"]) < 0.5 for c in ordered)
+    means = [p6[str(c)]["one_minus_rho"][0] for c in ordered]
+    kappas = [p6[str(c)]["one_minus_kappa"] for c in ordered]
+
+    def paired(values: str, a: int, b: int) -> tuple[float, float]:
+        first = dict(zip(levels[a]["seed"], levels[a][values], strict=True))
+        second = dict(zip(levels[b]["seed"], levels[b][values], strict=True))
+        diffs = [second[s] - first[s] for s in first if s in second]
+        mean, se, _ = _mean_se(diffs)
+        return mean, se
+
+    steps_rho = [paired("one_minus_rho", a, b) for a, b in itertools.pairwise(ordered)]
+    steps_kappa = [paired("one_minus_kappa", a, b) for a, b in itertools.pairwise(ordered)]
+    out["P6_steps"] = {"rho": steps_rho, "kappa": steps_kappa}
+    if unstable or len(ordered) < 4:
+        verdict = "inconclusive"
+    elif any(m < -2 * se for m, se in steps_rho) or (
+        np.nanmax(means) / np.nanmin(means) - 1 <= 0.10
+    ):
+        verdict = "refuted"
+    elif all(m > 0 for m, _ in steps_rho) and all(m >= -2 * se for m, se in steps_kappa):
+        verdict = "confirmed"
+    else:
+        verdict = "inconclusive"
+    out["P6_verdict"] = verdict
+    out["P6_kappa_means"] = [k[0] for k in kappas]
+    return out
+
+
+# E3a ---------------------------------------------------------------------------------------
+
+
+def _run(path: Path) -> Record:
+    data: Record = _load(path)
+    return data
+
+
+def report_e3a(raw: Path) -> Record:
+    out: Record = {}
+    energy = {"batches": 0, "decreases": 0, "worst": float("inf"), "data_min": float("inf")}
+    zeros: Record = defaultdict(lambda: defaultdict(list))
+    persistence: Record = defaultdict(lambda: [0, 0])
+    gaps: Record = defaultdict(lambda: defaultdict(dict))
+    ratio: Record = defaultdict(list)
+    polish_info: Record = defaultdict(list)
+    tv_cold_vs_cells: list[tuple[float, float]] = []
+    beta12_zero_warm = 0
+    for job in _jobs(raw, "E3a"):
+        spec = _load(job / "job.json")
+        seed, beta = spec["seed"], spec["beta"]
+        for variant in ("exact", "stored", "recomputed"):
+            run = _run(job / f"{variant}.json")
+            checkpoints = run["checkpoints"]
+            if variant == "exact":
+                for row in run["batches"]:
+                    after, events = row["free_energy"], row["free_energy_after_events"]
+                    change = (after - events) / abs(after)
+                    energy["batches"] += 1
+                    energy["decreases"] += int(change < -1e-9)
+                    energy["worst"] = min(energy["worst"], change)
+                    energy["data_min"] = min(
+                        energy["data_min"],
+                        row["free_energy_after_events"] - row["free_energy_before"],
+                    )
+            later = checkpoints[1:]
+            key = f"beta{beta}-{variant}"
+            for name in ("zeros_target", "zeros_spurious", "zeros_between", "zeros_warm"):
+                zeros[key][name].append(sum(c.get(name, 0) for c in later))
+            zeros[key]["seed"].append(seed)
+            zeros[key]["checkpoints"].append(len(later))
+            for before, after in itertools.pairwise(later):
+                still = {tuple(p) for p in after.get("zeros_warm_pairs", [])}
+                spurious = [tuple(p) for p in before.get("zeros_spurious_pairs", [])]
+                persistence[key][0] += sum(p in still for p in spurious)
+                persistence[key][1] += len(spurious)
+            gaps[key][seed] = float(
+                np.mean(
+                    [c["objective_per_cell_cold"] - c["objective_per_cell_warm"] for c in later]
+                )
+            )
+            last = checkpoints[-1]
+            ratio[key].append(last["tables_warm"] / last["tables_cold"])
+            if beta == 1.2:
+                beta12_zero_warm += sum(c.get("zeros_warm", 0) for c in later)
+            if variant == "exact":
+                for c in later:
+                    polish_info[f"beta{beta}"].append(
+                        (
+                            c["objective_per_cell_cold"] - c["objective_per_cell_coldraw"],
+                            c.get("cold_polish_iterations", 0),
+                            bool(c.get("cold_polish_converged", False)),
+                            c["tables_coldraw"],
+                            c["tables_cold"],
+                        )
+                    )
+                    tv_cold_vs_cells.append((c["cells"], c["tables_cold"]))
+    if not ratio:
+        return out
+    out["P1_stream"] = energy
+    # P4.
+    p4: Record = {}
+    for key, entry in zeros.items():
+        p4[key] = {
+            name: _mean_se(
+                [v / max(n, 1) for v, n in zip(entry[name], entry["checkpoints"], strict=True)]
+            )
+            for name in ("zeros_target", "zeros_spurious", "zeros_between", "zeros_warm")
+        }
+        p4[key]["persistence"] = (
+            persistence[key][0] / persistence[key][1] if persistence[key][1] else float("nan")
+        )
+        p4[key]["persistence_counts"] = list(persistence[key])
+    out["P4"] = p4
+    exact = zeros["beta1.0-exact"]
+    target, spurious = sum(exact["zeros_target"]), sum(exact["zeros_spurious"])
+    share_target = target / (target + spurious) if target + spurious else float("nan")
+
+    def paired_spurious(a: str, b: str) -> tuple[float, float]:
+        first = dict(zip(zeros[a]["seed"], zeros[a]["zeros_spurious"], strict=True))
+        second = dict(zip(zeros[b]["seed"], zeros[b]["zeros_spurious"], strict=True))
+        mean, se, _ = _mean_se(
+            [
+                (second[s] - first[s]) / max(zeros[a]["checkpoints"][0], 1)
+                for s in first
+                if s in second
+            ]
+        )
+        return mean, se
+
+    diff, diff_se = paired_spurious("beta1.0-stored", "beta1.0-recomputed")
+    persist = [p4[k]["persistence"] for k in ("beta1.0-stored", "beta1.0-recomputed")]
+    persist_all = sum(persistence[k][0] for k in persistence if k.startswith("beta1.0"))
+    persist_n = sum(persistence[k][1] for k in persistence if k.startswith("beta1.0"))
+    persist_share = persist_all / persist_n if persist_n else float("nan")
+    gap_stored = gaps["beta1.2-stored"]
+    gap_recomputed = gaps["beta1.2-recomputed"]
+    gap_diff, gap_diff_se, _ = _mean_se(
+        [gap_recomputed[s] - gap_stored[s] for s in gap_stored if s in gap_recomputed]
+    )
+    gap_mean_stored = _mean_se(list(gap_stored.values()))[0]
+    gap_mean_recomputed = _mean_se(list(gap_recomputed.values()))[0]
+    out["P4_numbers"] = {
+        "exact_share_target": share_target,
+        "spurious_recomputed_minus_stored": (diff, diff_se),
+        "persistence_beta1": persist_share,
+        "persistence_by_variant": persist,
+        "gap_beta12_stored": gap_mean_stored,
+        "gap_beta12_recomputed": gap_mean_recomputed,
+        "gap_beta12_difference": (gap_diff, gap_diff_se),
+        "warm_zeros_beta12": beta12_zero_warm,
+        "gaps_all": {k: _mean_se(list(v.values())) for k, v in gaps.items()},
+    }
+    verdicts = {}
+    verdicts["a"] = (
+        "confirmed" if share_target >= 0.8 else "refuted" if share_target < 0.5 else "inconclusive"
+    )
+    if (np.isfinite(diff) and diff <= 0) or (np.isfinite(persist_share) and persist_share < 0.5):
+        verdicts["b"] = "refuted"
+    elif diff > 2 * diff_se and persist_share >= 0.9:
+        verdicts["b"] = "confirmed"
+    else:
+        verdicts["b"] = "inconclusive"
+    if gap_mean_recomputed > 2 * gap_mean_stored and gap_mean_recomputed > 0:
+        verdicts["c"] = "refuted"
+    elif abs(gap_diff) <= 2 * gap_diff_se:
+        verdicts["c"] = "confirmed"
+    else:
+        verdicts["c"] = "inconclusive"
+    out["P4_verdicts"] = verdicts
+    # P5.
+    p5: Record = defaultdict(lambda: (float("nan"), float("nan"), 0))
+    p5.update({key: _mean_se(values) for key, values in ratio.items()})
+    out["P5"] = dict(p5)
+    must = [
+        "beta1.0-stored",
+        "beta1.0-exact",
+        "beta1.2-stored",
+        "beta1.2-exact",
+        "beta1.2-recomputed",
+    ]
+    if any(
+        p5[k][0] > 1.5
+        for k in ("beta1.0-stored", "beta1.0-exact", "beta1.2-stored", "beta1.2-exact")
+    ):
+        out["P5_verdict"] = "refuted"
+    elif all(p5[k][0] <= 1.1 for k in must):
+        out["P5_verdict"] = "confirmed"
+    else:
+        out["P5_verdict"] = "inconclusive"
+    cells = np.array([c for c, _ in tv_cold_vs_cells], dtype=np.float64)
+    tv = np.array([t for _, t in tv_cold_vs_cells], dtype=np.float64)
+    out["P5_slope_tv_cold"] = (
+        float(np.polyfit(np.log(cells), np.log(tv), 1)[0]) if cells.size > 2 else float("nan")
+    )
+    out["cold_polish"] = {
+        key: {
+            "gap_per_cell": _mean_se([v[0] for v in values]),
+            "iterations_mean": float(np.mean([v[1] for v in values])),
+            "converged_share": float(np.mean([v[2] for v in values])),
+            "tv_truth_raw": _mean_se([v[3] for v in values]),
+            "tv_truth_polished": _mean_se([v[4] for v in values]),
+        }
+        for key, values in polish_info.items()
+    }
+    return out
+
+
+# Setpoints ---------------------------------------------------------------------------------
+
+
+def _setpoints(run: Record) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Batches, e, delta, usable (no flag, no label change since the previous), times."""
+    points = run["setpoints"]
+    batches = np.array([p["batch"] for p in points], dtype=np.float64)
+    times = np.array([p["time"] for p in points], dtype=np.float64)
+    e = np.array([p["e"] for p in points], dtype=np.float64)
+    s_pol = np.array([p["s_pol"] for p in points], dtype=np.float64)
+    delta = np.full(len(points), np.nan)
+    delta[1:] = np.abs(np.diff(s_pol, axis=0)).sum(axis=1)
+    labels = [(tuple(p["label_groups"]), tuple(p["label_blocks"])) for p in points]
+    changed = np.zeros(len(points), dtype=bool)
+    changed[1:] = [a != b for a, b in itertools.pairwise(labels)]
+    flagged = np.array([p["flagged"] for p in points], dtype=bool)
+    usable = ~flagged & ~changed
+    return batches, e, delta, usable, times
+
+
+def _controls(runs: list[Record]) -> Record:
+    gaps = [p["full_gap"] for run in runs for p in run["setpoints"] if "full_gap" in p]
+    converged = [p["full_converged"] for run in runs for p in run["setpoints"] if "full_gap" in p]
+    return {
+        "count": len(gaps),
+        "max_gap": float(max(gaps)) if gaps else float("nan"),
+        "all_converged": bool(all(converged)) if converged else False,
+        "ok": bool(gaps) and max(gaps) <= 0.2,
+    }
+
+
+def report_e3b(raw: Path) -> Record:
+    out: Record = {}
+    groups: Record = defaultdict(list)
+    replays: Record = defaultdict(list)
+    for job in _jobs(raw, "E3b"):
+        spec = _load(job / "job.json")
+        for variant in ("exact", "stored", "stored-engine"):
+            path = job / f"{variant}.json"
+            if path.exists():
+                groups[(spec["pass_every"], variant)].append((spec["seed"], _run(path)))
+        if (job / "replay.json").exists():
+            replays[spec["pass_every"]].append(_load(job / "replay.json"))
+    for (pass_every, variant), runs in sorted(groups.items()):
+        rows_y, rows_x, slopes, e_means = [], [], [], []
+        flagged = 0
+        for _, run in runs:
+            batches, e, delta, usable, _ = _setpoints(run)
+            flagged += int((~usable).sum())
+            for k in range(1, e.size):
+                if usable[k] and usable[k - 1] and np.isfinite(delta[k]):
+                    rows_y.append(e[k])
+                    rows_x.append([e[k - 1], delta[k], 1.0])
+            half = batches > batches.max() / 2
+            if half.sum() >= 3:
+                slopes.append(float(np.polyfit(batches[half], e[half], 1)[0]))
+            e_means.append(float(np.mean(e[half])))
+        x, y = np.array(rows_x), np.array(rows_y)
+        coef = np.linalg.lstsq(x, y, rcond=None)[0] if y.size >= 3 else np.full(3, np.nan)
+        kappa_step = float(coef[0])
+        kappa = kappa_step ** (1 / 6) if kappa_step > 0 else float("nan")
+        slope, slope_se, _ = _mean_se(slopes)
+        t = (
+            slope / slope_se
+            if slope_se and np.isfinite(slope_se) and slope_se > 0
+            else float("nan")
+        )
+        reference = [1 - r["kappa"] for r in replays[pass_every]]
+        ref, _ref_se, _ = _mean_se(reference)
+        ratio = (1 - kappa) / ref if np.isfinite(kappa) and ref > 0 else float("nan")
+        line: Record = {
+            "kappa": kappa,
+            "kappa_step6": kappa_step,
+            "a": float(coef[1]),
+            "c": float(coef[2]),
+            "points": int(y.size),
+            "left_out": flagged,
+            "slope_second_half": slope,
+            "slope_t": t,
+            "one_minus_kappa_reference": ref,
+            "ratio_to_reference": ratio,
+            "e_mean_second_half": _mean_se(e_means),
+            "controls": _controls([run for _, run in runs]),
+        }
+        if variant != "stored-engine":
+            if (
+                (np.isfinite(t) and t >= 2)
+                or (np.isfinite(kappa) and kappa >= 1)
+                or (np.isfinite(ratio) and not 1 / 3 <= ratio <= 3)
+            ):
+                verdict = "refuted"
+            elif t < 2 and kappa < 1 and line["a"] > 0 and 0.5 <= ratio <= 2:
+                verdict = "confirmed"
+            else:
+                verdict = "inconclusive"
+            if not line["controls"]["ok"] and verdict != "refuted":
+                verdict = "inconclusive"
+            line["verdict"] = verdict
+        out[f"R{pass_every}-{variant}"] = line
+    out["replay"] = {
+        f"R{r}": {
+            "one_minus_kappa": _mean_se([1 - x["kappa"] for x in values]),
+            "r": _mean_se([x["r"] for x in values]),
+            "r_low": _mean_se([x["r_low"] for x in values]),
+            "rho": _mean_se([x["rho"] for x in values]),
+            "stable_share": float(np.mean([x["stable"] for x in values])),
+            "f_bar": _mean_se([x["f_bar"] for x in values]),
+        }
+        for r, values in replays.items()
+    }
+    verdicts = [v["verdict"] for v in out.values() if isinstance(v, dict) and "verdict" in v]
+    out["P2b_verdict"] = (
+        "refuted"
+        if "refuted" in verdicts
+        else "confirmed"
+        if verdicts and all(v == "confirmed" for v in verdicts)
+        else "inconclusive"
+    )
+    return out
+
+
+def report_e4(raw: Path) -> Record:
+    out: Record = {}
+    errors: Record = defaultdict(dict)
+    truth_tv: Record = defaultdict(list)
+    runs_by_floor: Record = defaultdict(list)
+    for job in _jobs(raw, "E4"):
+        spec = _load(job / "job.json")
+        for path in sorted(job.glob("floor-*.json")):
+            floor = float(path.stem.split("-", 1)[1])
+            run = _run(path)
+            e = np.array([p["e"] for p in run["setpoints"] if not p["flagged"]])
+            errors[(spec["share"], floor)][spec["seed"]] = (
+                float(e.mean()) if e.size else float("nan")
+            )
+            truth_tv[(spec["share"], floor)].append(run["checkpoints"][-1]["tables_warm"])
+            runs_by_floor[(spec["share"], floor)].append(run)
+    if not errors:
+        return out
+    shares = sorted({s for s, _ in errors})
+    floors = sorted({f for _, f in errors})
+    table: Record = {}
+    best: Record = {}
+    for share in shares:
+        row = {}
+        for floor in floors:
+            row[str(floor)] = _mean_se(list(errors[(share, floor)].values()))
+        table[str(share)] = row
+        best[share] = min(floors, key=lambda f: row[str(f)][0])
+
+    def paired(share: float, a: float, b: float) -> tuple[float, float]:
+        first, second = errors[(share, a)], errors[(share, b)]
+        mean, se, _ = _mean_se([second[s] - first[s] for s in first if s in second])
+        return mean, se
+
+    out["P3_table"] = table
+    out["P3_best"] = {str(k): v for k, v in best.items()}
+    drift_shares = [s for s in shares if s > 0]
+    ends = (floors[0], floors[-1])
+    checks: Record = {}
+    no_drift = 0.0 if 0.0 in shares else None
+    if no_drift is not None:
+        best0 = best[0.0]
+        gap, gap_se = paired(0.0, best0, floors[0])  # e(none) - e(best)
+        checks["delta0_none_minus_best"] = (gap, gap_se)
+    interior_ok = []
+    for share in drift_shares[1:]:
+        b = best[share]
+        beats = [paired(share, b, end) for end in ends]
+        checks[f"share{share}_best_minus_ends"] = beats
+        interior_ok.append(b not in ends and all(m > 2 * se for m, se in beats))
+    best_sequence = [best[s] for s in drift_shares]
+    monotone = all(a <= b for a, b in itertools.pairwise(best_sequence))
+    increasing_everywhere = all(
+        all(
+            table[str(s)][str(a)][0] < table[str(s)][str(b)][0]
+            for a, b in itertools.pairwise(floors)
+        )
+        for s in drift_shares
+    )
+    checks["best_sequence"] = best_sequence
+    out["P3_checks"] = checks
+    controls = _controls([run for runs in runs_by_floor.values() for run in runs])
+    out["P3_controls"] = controls
+    zero_ok = (
+        no_drift is not None
+        and checks["delta0_none_minus_best"][0] <= 2 * checks["delta0_none_minus_best"][1]
+    )
+    if increasing_everywhere or not zero_ok:
+        verdict = "refuted"
+    elif zero_ok and interior_ok and all(interior_ok) and monotone:
+        verdict = "confirmed"
+    else:
+        verdict = "inconclusive"
+    if not controls["ok"] and verdict != "refuted":
+        verdict = "inconclusive"
+    out["P3_verdict"] = verdict
+    out["P3_truth_tv"] = {f"{s}-{f}": _mean_se(v) for (s, f), v in truth_tv.items()}
+    return out
+
+
+def report_e7(raw: Path) -> Record:
+    out: Record = {}
+    during: Record = defaultdict(dict)
+    labels: Record = defaultdict(dict)
+    gap: Record = defaultdict(dict)
+    runs: Record = defaultdict(list)
+    for job in _jobs(raw, "E7"):
+        spec = _load(job / "job.json")
+        order = "sorted" if spec["sorted"] else "random"
+        for variant in ("exact", "stored"):
+            run = _run(job / f"{variant}.json")
+            runs[variant].append(run)
+            points = [p for p in run["setpoints"] if p["time"] <= 120.0 + 1e-9 and not p["flagged"]]
+            during[(variant, order)][spec["seed"]] = float(np.mean([p["e"] for p in points]))
+            labels[(variant, order)][spec["seed"]] = sum(
+                bool(b.get("label_change")) for b in run["batches"] if b["time"] <= 120.0 + 1e-9
+            )
+            at = float(run["plan"]["checkpoint_times"][0])
+            check = next(c for c in run["checkpoints"] if abs(c["time"] - at) < 1e-6)
+            point = next(p for p in run["setpoints"] if abs(p["time"] - at) < 1e-6)
+            gap[(variant, order)][spec["seed"]] = (
+                check["objective_per_cell_cold"] - point["objective_per_cell_pol"]
+            )
+    if not during:
+        return out
+    verdicts = {}
+    for variant in ("exact", "stored"):
+        sorted_e, random_e = during[(variant, "sorted")], during[(variant, "random")]
+        diff, se, _ = _mean_se([sorted_e[s] - random_e[s] for s in sorted_e if s in random_e])
+        line: Record = {
+            "e_sorted": _mean_se(list(sorted_e.values())),
+            "e_random": _mean_se(list(random_e.values())),
+            "difference": (diff, se),
+            "label_changes_sorted": _mean_se(list(labels[(variant, "sorted")].values())),
+            "label_changes_random": _mean_se(list(labels[(variant, "random")].values())),
+            "gap_sorted": _mean_se(list(gap[(variant, "sorted")].values())),
+            "gap_random": _mean_se(list(gap[(variant, "random")].values())),
+            "share_worse_sorted": float(
+                np.mean([g > 0.01 for g in gap[(variant, "sorted")].values()])
+            ),
+            "share_worse_random": float(
+                np.mean([g > 0.01 for g in gap[(variant, "random")].values()])
+            ),
+            "controls": _controls(runs[variant]),
+        }
+        if abs(diff) <= se:
+            verdict = "refuted"
+        elif diff > 2 * se:
+            verdict = "confirmed"
+        else:
+            verdict = "inconclusive"
+        if not line["controls"]["ok"] and verdict != "refuted":
+            verdict = "inconclusive"
+        line["verdict"] = verdict
+        verdicts[variant] = verdict
+        out[variant] = line
+    values = set(verdicts.values())
+    out["P7_verdict"] = (
+        values.pop()
+        if len(values) == 1
+        else "mixed: " + ", ".join(f"{k} {v}" for k, v in verdicts.items())
+    )
+    return out
+
+
+def _markdown(summary: Record) -> str:
+    lines = ["# Results of the protocol", ""]
+    lines.append("Generated by `scripts/report.py` from the raw records; every number is in")
+    lines.append(
+        "`summary.json`. Verdicts by the thresholds of PREDICTIONS.md, read as PROTOCOL.md says."
+    )
+    lines.append("")
+    verdicts = [
+        ("P1", summary.get("P1_verdict", "n/a")),
+        ("P2a", summary.get("E2", {}).get("P2a_verdict", "n/a")),
+        ("P2b", summary.get("E3b", {}).get("P2b_verdict", "n/a")),
+        ("P3", summary.get("E4", {}).get("P3_verdict", "n/a")),
+        (
+            "P4 (a, b, c)",
+            ", ".join(f"{k} {v}" for k, v in summary.get("E3a", {}).get("P4_verdicts", {}).items())
+            or "n/a",
+        ),
+        ("P5", summary.get("E3a", {}).get("P5_verdict", "n/a")),
+        ("P6", summary.get("E2", {}).get("P6_verdict", "n/a")),
+        ("P7", summary.get("E7", {}).get("P7_verdict", "n/a")),
+    ]
+    lines += ["| Prediction | Verdict |", "| --- | --- |"]
+    lines += [f"| {name} | {verdict} |" for name, verdict in verdicts]
+    lines.append("")
+    e2 = summary.get("E2", {})
+    if e2.get("P2a"):
+        lines += ["## P2a and P6: fixed table (E2)", ""]
+        lines += [
+            "| Configuration | seeds (stable ρ̂) | ρ̂ | f̄ | κ_low | κ_high | κ̂ | κ̂ (periods) | r | r_low |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+        for key, line in e2["P2a"].items():
+            lines.append(
+                f"| {key} | {line['seeds_stable']}/{line['seeds']} | {_fmt(line['rho'])} | "
+                f"{_fmt(line['f_bar'], 3)} | {_fmt(line['kappa_low'], 5)} | {_fmt(line['kappa_high'], 5)} | "
+                f"{_fmt(line['kappa'], 5)} | {_fmt(line['kappa_period'], 5)} | {_fmt(line['r'], 3)} ± {_fmt(line['r_se'], 2)} | "
+                f"{_fmt(line['r_low'], 3)} |"
+            )
+        lines.append("")
+        lines += [
+            "| Shown cells per member | 1 − ρ̂ (exact M) | 1 − κ̂ | 1 − ρ̂ (engine's M) | stable share |",
+            "| --- | --- | --- | --- | --- |",
+        ]
+        for cells, line in e2["P6"].items():
+            r, k, g = line["one_minus_rho"], line["one_minus_kappa"], line["one_minus_rho_engine"]
+            lines.append(
+                f"| {cells} | {_fmt(r[0])} ± {_fmt(r[1], 2)} | {_fmt(k[0])} ± {_fmt(k[1], 2)} | "
+                f"{_fmt(g[0])} ± {_fmt(g[1], 2)} | {_fmt(line['stable_share'], 2)} |"
+            )
+        lines.append("")
+        p1 = e2["P1_fixed"]
+        lines.append(
+            f"P1 on the fixed table: {p1['runs']} runs, {p1['steps']} steps, {p1['decreases']} "
+            f"decreases beyond 1e-9 |F|, worst relative change {_fmt(p1['worst'], 3)}."
+        )
+        lines.append("")
+    e3a = summary.get("E3a", {})
+    if e3a.get("P5"):
+        energy = e3a["P1_stream"]
+        lines += ["## P1, P4, P5: the stream S0 (E3a)", ""]
+        lines.append(
+            f"P1 on the stream (ΔF_algo): {energy['batches']} batches, {energy['decreases']} "
+            f"decreases beyond 1e-9 |F|, worst relative change {_fmt(energy['worst'], 3)}."
+        )
+        lines.append("")
+        lines += [
+            "| Variant | target zeros | spurious | between | persistence | TV warm / TV cold |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ]
+        for key, line in sorted(e3a["P4"].items()):
+            ratio = e3a["P5"].get(key, (float("nan"), float("nan"), 0))
+            lines.append(
+                f"| {key} | {_fmt(line['zeros_target'][0], 3)} | {_fmt(line['zeros_spurious'][0], 3)} | "
+                f"{_fmt(line['zeros_between'][0], 3)} | {_fmt(line['persistence'], 3)} | "
+                f"{_fmt(ratio[0], 3)} ± {_fmt(ratio[1], 2)} |"
+            )
+        lines.append("")
+        lines.append("Zeros are per checkpoint, mean over seeds.")
+        lines.append("")
+    e3b = summary.get("E3b", {})
+    if e3b:
+        lines += ["## P2b: input-to-state stability (E3b)", ""]
+        lines += [
+            "| Configuration | κ̂ | a | c | slope t | 1 − κ̂ / reference | mean e (2nd half) | control | verdict |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+        for key, line in e3b.items():
+            if not isinstance(line, dict) or "kappa" not in line:
+                continue
+            lines.append(
+                f"| {key} | {_fmt(line['kappa'], 5)} | {_fmt(line['a'], 3)} | {_fmt(line['c'], 3)} | "
+                f"{_fmt(line['slope_t'], 3)} | {_fmt(line['ratio_to_reference'], 3)} | "
+                f"{_fmt(line['e_mean_second_half'][0], 3)} | {_fmt(line['controls']['max_gap'], 2)} | "
+                f"{line.get('verdict', 'exploratory')} |"
+            )
+        lines.append("")
+    e4 = summary.get("E4", {})
+    if e4.get("P3_table"):
+        lines += ["## P3: the floor on the member step under drift (E4)", ""]
+        floors = list(next(iter(e4["P3_table"].values())).keys())
+        lines += [
+            "| Drift share | " + " | ".join(f"γ_min = {f}" for f in floors) + " |",
+            "| --- |" + " --- |" * len(floors),
+        ]
+        for share, row in e4["P3_table"].items():
+            lines.append(
+                f"| {share} | "
+                + " | ".join(f"{_fmt(row[f][0], 3)} ± {_fmt(row[f][1], 2)}" for f in floors)
+                + " |"
+            )
+        lines.append("")
+    e7 = summary.get("E7", {})
+    if e7.get("exact"):
+        lines += ["## P7: arrival order (E7)", ""]
+        lines += [
+            "| Variant | e sorted | e random | label changes sorted / random | J gap sorted / random | verdict |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ]
+        for variant in ("exact", "stored"):
+            line = e7[variant]
+            lines.append(
+                f"| {variant} | {_fmt(line['e_sorted'][0], 3)} | {_fmt(line['e_random'][0], 3)} | "
+                f"{_fmt(line['label_changes_sorted'][0], 3)} / {_fmt(line['label_changes_random'][0], 3)} | "
+                f"{_fmt(line['gap_sorted'][0], 3)} / {_fmt(line['gap_random'][0], 3)} | {line['verdict']} |"
+            )
+        lines.append("")
+    return "\n".join(lines) + "\n"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--raw", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    arguments = parser.parse_args()
+    summary: Record = {
+        "E2": report_e2(arguments.raw),
+        "E3a": report_e3a(arguments.raw),
+        "E3b": report_e3b(arguments.raw),
+        "E4": report_e4(arguments.raw),
+        "E7": report_e7(arguments.raw),
+    }
+    fixed = summary["E2"].get("P1_fixed", {})
+    stream = summary["E3a"].get("P1_stream", {})
+    if fixed and stream:
+        summary["P1_verdict"] = (
+            "confirmed" if fixed["decreases"] == 0 and stream["decreases"] == 0 else "refuted"
+        )
+    arguments.out.mkdir(parents=True, exist_ok=True)
+    (arguments.out / "summary.json").write_text(json.dumps(summary, indent=1, default=float) + "\n")
+    (arguments.out / "REPORT.md").write_text(_markdown(summary))
+    print(_markdown(summary))
+
+
+if __name__ == "__main__":
+    main()

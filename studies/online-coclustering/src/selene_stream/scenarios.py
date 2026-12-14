@@ -13,6 +13,10 @@
 | S5 ``split`` | one group splits in two: the true Q grows by one | step | no |
 | S6 ``new_theme`` | propositions of a new block open: the true L grows by one | step | no |
 
+:func:`arrival_phase` is the world of prediction P7: members arrive only for a while, at
+random or sorted by group (S4 with an end to the arrivals), so that the table stops growing
+in members and every member is in before the end.
+
 Each function returns a :class:`World` whose sizes and rates are those of :func:`base`,
 unless overridden. The estimator is always run at the shape of ``stationary``; in S5 and
 S6 the world has one more group or block than the estimator.
@@ -25,6 +29,7 @@ from typing import Any
 from selene_stream.world import (
     Cohort,
     MembershipLaw,
+    Rate,
     RoleDrift,
     Tables,
     TableSchedule,
@@ -33,6 +38,7 @@ from selene_stream.world import (
 
 __all__ = [
     "SCENARIOS",
+    "arrival_phase",
     "base",
     "burst",
     "drift",
@@ -111,6 +117,27 @@ def burst(
 def sorted_arrivals(**settings: Any) -> World:
     """S4: the same members as S0, arriving grouped by their main group."""
     return replace(base(**settings), sorted_arrivals=True)
+
+
+def arrival_phase(
+    *,
+    sorted_order: bool,
+    initial_members: int = 60,
+    rate: float = 4.0,
+    until: float = 120.0,
+    **settings: Any,
+) -> World:
+    """P7: ``initial_members`` at time 0, then ``rate`` arrivals per hour until ``until``.
+
+    With ``sorted_order`` the members arrive grouped by their main group (as in S4);
+    otherwise in a random order. Both draw the same memberships from the same law.
+    """
+    return replace(
+        base(**settings),
+        initial_members=initial_members,
+        member_rate=Rate((0.0, until), (rate, 0.0)),
+        sorted_arrivals=sorted_order,
+    )
 
 
 def split(*, at: float = 168.0, group: int = 0, block: int = 1, **settings: Any) -> World:

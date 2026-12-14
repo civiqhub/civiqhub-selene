@@ -12,7 +12,14 @@ A run (:func:`run`):
    EM) or from a uniform start; loads that fit in the online state and settles it
    (Algorithm 1 of the note on that table);
 3. applies the batches of width ``width`` one after the other (Algorithm 3), recording the
-   cheap measures at every batch and the costly ones every ``checkpoint_every`` hours.
+   cheap measures at every batch and the costly ones every ``checkpoint_every`` hours (or
+   at ``checkpoint_times``); every ``polish_every`` batches, it also polishes the warm
+   state into its local setpoint (:func:`selene_stream.observe.setpoint_record`).
+
+At every batch, the record also holds the share of the cells of the members visited,
+``f_b`` (``visited_share``), whether the batch ended with a pass and, if asked, the
+matching of the warm state to the truth and the split of the change of the free energy into
+the part of the new data and the part of the algorithm (exact E step).
 
 Nothing in the estimator reads the truth; only the recorder does.
 """
@@ -28,10 +35,13 @@ import numpy as np
 from selene_stream.align import Matching
 from selene_stream.events import EventLog, Kind
 from selene_stream.observe import (
+    Cold,
     _truth_scores,
     batch_record,
     checkpoint_record,
+    label_record,
     level_scores,
+    setpoint_record,
     shared_tables,
 )
 from selene_stream.online import OnlineMixedMembership, Settings
@@ -59,6 +69,19 @@ class Plan:
         settle_burn_in: Of which with step 1.
         world_seed: Seed of the simulation.
         seed: Seed of the estimator (sweeps and uniform start).
+        checkpoint_times: Instants of the checkpoints after the start, in place of
+            ``checkpoint_every``.
+        polish_every: Batches between two polished setpoints; ``None`` for none.
+        polish_from: No setpoint before this instant.
+        polish_iterations: Iterations of EM per setpoint.
+        polish_fit_from: First iteration of the fit of ``rho``.
+        full_polish_batches: Batches whose setpoint is also polished to convergence.
+        full_polish_budget: Most iterations of that control.
+        track_labels: Match the warm state to the truth at every batch.
+        track_free_energy: Split the change of the free energy at every batch (exact E
+            step only).
+        polish_cold: The cold reference of a checkpoint is the engine's refit polished
+            by exact EM (:class:`selene_stream.observe.Cold`).
     """
 
     settings: Settings
@@ -72,11 +95,21 @@ class Plan:
     settle_burn_in: int = 20
     world_seed: int = 0
     seed: int = 0
+    checkpoint_times: tuple[float, ...] | None = None
+    polish_every: int | None = None
+    polish_from: float = 0.0
+    polish_iterations: int = 300
+    polish_fit_from: int = 100
+    full_polish_batches: tuple[int, ...] = ()
+    full_polish_budget: int = 5000
+    track_labels: bool = False
+    track_free_energy: bool = False
+    polish_cold: bool = False
 
 
 @dataclass
 class Run:
-    """The records of a run: one per batch, one per checkpoint, the plan, the final state.
+    """The records of a run: per batch, per checkpoint, per setpoint, the final state.
 
     ``final`` holds what the estimator ends with: the members present and their
     memberships, the propositions opened and theirs, and the response tables.
@@ -86,10 +119,20 @@ class Run:
     batches: list[dict[str, Any]] = field(default_factory=list)
     checkpoints: list[dict[str, Any]] = field(default_factory=list)
     final: dict[str, Any] = field(default_factory=dict)
+    setpoints: list[dict[str, Any]] = field(default_factory=list)
 
-    def column(self, name: str, *, of: Literal["batches", "checkpoints"] = "batches") -> Any:
+    def column(
+        self,
+        name: str,
+        *,
+        of: Literal["batches", "checkpoints", "setpoints"] = "batches",
+    ) -> Any:
         """One measure through the run, as an array."""
-        rows = self.batches if of == "batches" else self.checkpoints
+        rows = {
+            "batches": self.batches,
+            "checkpoints": self.checkpoints,
+            "setpoints": self.setpoints,
+        }[of]
         return np.array([row.get(name, np.nan) for row in rows], dtype=np.float64)
 
     def save(self, path: Path) -> None:
@@ -101,7 +144,13 @@ class Run:
     def load(cls, path: Path) -> "Run":
         """Read a run written by :meth:`save`."""
         data = json.loads(path.read_text())
-        return cls(data["plan"], data["batches"], data["checkpoints"], data.get("final", {}))
+        return cls(
+            data["plan"],
+            data["batches"],
+            data["checkpoints"],
+            data.get("final", {}),
+            data.get("setpoints", []),
+        )
 
 
 def _plain(value: Any) -> Any:
@@ -127,7 +176,7 @@ def run(
     log: EventLog | None = None,
     truth: Truth | None = None,
     first_fit: Fit | None = None,
-    cold_cache: dict[float, Fit] | None = None,
+    cold_cache: dict[float, Cold] | None = None,
 ) -> Run:
     """Run ``plan`` on ``world``, or on a log and truth simulated beforehand.
 
@@ -138,7 +187,7 @@ def run(
         truth: Their truth.
         first_fit: The fit of the first snapshot, when it is already at hand (it does not
             depend on the estimator: runs that share a log can share it).
-        cold_cache: Cold fits by instant, filled and read by the checkpoints: runs that
+        cold_cache: Cold references by instant, filled and read by the checkpoints: runs that
             share a log, a seed and a plan of checkpoints can share it.
     """
     if log is None or truth is None:
@@ -175,34 +224,80 @@ def run(
         seed=plan.seed,
         previous=matching,
         cold_cache=cold_cache,
+        polish_cold=plan.polish_cold,
     )
     result.checkpoints.append(record)
-    next_checkpoint = plan.start_time + plan.checkpoint_every
+    if plan.checkpoint_times is not None:
+        pending = sorted(t for t in plan.checkpoint_times if t > plan.start_time)
+    else:
+        pending = []
+        t = plan.start_time + plan.checkpoint_every
+        while t <= log.horizon + 1e-9:
+            pending.append(t)
+            t += plan.checkpoint_every
+    exact = settings.estep == "exact"
+    tracking = plan.track_free_energy and exact
+    labels = label_record(state, truth, plan.start_time) if plan.track_labels else None
     for batch in log.batches(plan.width, start=plan.start_time):
         votes = batch.of_kind(Kind.VOTE)
         members, items, levels = batch.member[votes], batch.item[votes], batch.level[votes]
         scores = level_scores(state, members, items, levels)
         truth_scores = _truth_scores(truth, batch.end, members, items, levels)
         before = shared_tables(state)
+        energy_before = state.free_energy() if tracking else float("nan")
         events_before, pass_before = state.event_operations, state.pass_operations
         tic = time.perf_counter()
-        state.apply(batch)
+        touched = state.apply(batch, track_free_energy=tracking)
         seconds = time.perf_counter() - tic
-        result.batches.append(
-            batch_record(
-                state,
-                batch,
-                before=before,
-                scores=scores,
-                truth_scores=truth_scores,
-                operations=(
-                    state.event_operations - events_before,
-                    state.pass_operations - pass_before,
-                ),
-                seconds=seconds,
-            )
+        record = batch_record(
+            state,
+            batch,
+            before=before,
+            scores=scores,
+            truth_scores=truth_scores,
+            operations=(
+                state.event_operations - events_before,
+                state.pass_operations - pass_before,
+            ),
+            seconds=seconds,
         )
-        if batch.end >= next_checkpoint - 1e-9:
+        visited = sum(len(state.member_cells[row]) for row in touched.tolist())
+        record["visited_share"] = visited / max(state.n_cells, 1)
+        record["pass"] = bool(settings.pass_every) and (
+            state.batches % int(settings.pass_every or 1) == 0
+        )
+        if tracking:
+            record["free_energy_before"] = energy_before
+            record["free_energy_after_events"] = state.free_energy_after_events
+        if plan.track_labels:
+            found = label_record(state, truth, batch.end)
+            record["label_groups"] = list(found.groups)
+            record["label_blocks"] = list(found.blocks)
+            record["label_change"] = labels is not None and (
+                found.groups != labels.groups or found.blocks != labels.blocks
+            )
+            labels = found
+        result.batches.append(record)
+        if (
+            plan.polish_every
+            and state.batches % plan.polish_every == 0
+            and batch.end >= plan.polish_from - 1e-9
+        ):
+            snapshot = log.snapshot(min(batch.end, log.horizon))
+            point = setpoint_record(
+                state,
+                snapshot,
+                iterations=plan.polish_iterations,
+                fit_from=plan.polish_fit_from,
+                full_budget=(
+                    plan.full_polish_budget if state.batches in plan.full_polish_batches else None
+                ),
+            )
+            found = labels if labels is not None else label_record(state, truth, batch.end)
+            point["label_groups"] = list(found.groups)
+            point["label_blocks"] = list(found.blocks)
+            result.setpoints.append(point)
+        if pending and batch.end >= pending[0] - 1e-9:
             snapshot = log.snapshot(min(batch.end, log.horizon))
             record, matching, _ = checkpoint_record(
                 state,
@@ -212,9 +307,11 @@ def run(
                 seed=plan.seed + state.batches,
                 previous=matching,
                 cold_cache=cold_cache,
+                polish_cold=plan.polish_cold,
             )
             result.checkpoints.append(record)
-            next_checkpoint += plan.checkpoint_every
+            while pending and batch.end >= pending[0] - 1e-9:
+                pending.pop(0)
     assert state.response is not None
     present, opened = state.present_members, state.opened_items
     result.final = {

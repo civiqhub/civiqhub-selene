@@ -26,6 +26,7 @@ import numpy as np
 
 from civiqhub_selene.viz import style
 from selene_stream.align import match
+from selene_stream.observe import Cold
 from selene_stream.online import Settings
 from selene_stream.references import Fit, cold_fit
 from selene_stream.run import Plan, Run, run
@@ -205,7 +206,7 @@ def main() -> None:
     world = SCENARIOS["S0"]()
     log, truth = simulate(world, HORIZON, seed=WORLD_SEED)
     first: Fit = cold_fit(log.snapshot(START), 3, 3, seed=0)
-    cache: dict[float, Fit] = {}
+    cache: dict[float, Cold] = {}
     runs: dict[str, Run] = {}
     seconds: dict[str, float] = {}
     for name, settings in VARIANTS.items():
@@ -217,10 +218,10 @@ def main() -> None:
             checkpoint_every=EVERY,
             world_seed=WORLD_SEED,
         )
-        cold_before = sum(fit.seconds for fit in cache.values())
+        cold_before = sum(cold.raw.seconds for cold in cache.values())
         tic = time.perf_counter()
         runs[name] = run(plan, world, log=log, truth=truth, first_fit=first, cold_cache=cache)
-        cold_spent = sum(fit.seconds for fit in cache.values()) - cold_before
+        cold_spent = sum(cold.raw.seconds for cold in cache.values()) - cold_before
         seconds[name] = time.perf_counter() - tic - cold_spent
         slug = name.lower().replace(",", "").replace(" ", "_")
         runs[name].save(out / f"run_{slug}.json")

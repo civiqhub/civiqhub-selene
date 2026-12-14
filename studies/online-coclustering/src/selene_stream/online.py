@@ -43,6 +43,7 @@ import numpy as np
 from civiqhub_selene.blocks._arrays import BoolArray, FloatArray, IntArray
 from civiqhub_selene.blocks.responses import OrdinalProbit, OrdinalProbitParameters
 from selene_stream.events import Batch, Kind, Snapshot
+from selene_stream.responses import response_model
 from selene_stream.world import N_LEVELS
 
 __all__ = ["OnlineMixedMembership", "Settings", "Start", "profiles", "step_size"]
@@ -99,6 +100,9 @@ class Settings:
             (Algorithm 3); ``"replace"``: its new statistics replace the old ones (step 1),
             which with the exact E step is the incremental EM. Defaults to ``"replace"``
             for the exact E step and to ``"visits"`` for the sampled one.
+        response: ``"engine"``: the engine's ordinal probit, whose M step is generalised
+            (a few inner steps); ``"exact"``: the same model with an exact M step
+            (:mod:`selene_stream.responses`).
     """
 
     n_groups: int
@@ -112,6 +116,7 @@ class Settings:
     pass_every: int | None = 10
     step_floor: float = 0.0
     gain: Literal["visits", "replace"] | None = None
+    response: Literal["engine", "exact"] = "engine"
 
     def __post_init__(self) -> None:
         if self.gain is None:
@@ -171,7 +176,7 @@ class OnlineMixedMembership:
     def __init__(self, settings: Settings, *, seed: int = 0) -> None:
         self.settings = settings
         self.rng = np.random.default_rng(seed)
-        self.response_model = OrdinalProbit()
+        self.response_model = response_model(settings.response)
         n_groups, n_blocks = settings.n_groups, settings.n_blocks
         self.profiles = profiles(n_groups, n_blocks) if settings.estep == "exact" else None
         stored = settings.contributions == "stored"
@@ -201,6 +206,12 @@ class OnlineMixedMembership:
         self.cell_state = _Grow((16,), np.int64)
         self.cell_block = _Grow((16,), np.int64)
         self.s_nu = _Grow((16, n_blocks), np.float64) if stored else None
+        # Exact E step only: the joint posterior of (role on the block, block) of each cell,
+        # which lets a new vote on a stored cell move its mass to its new state.
+        exact = settings.estep == "exact"
+        self.s_joint = _Grow((16, n_groups, n_blocks), np.float64) if exact else None
+        self.cell_stored = _Grow((16,), np.bool_, False)
+        self._joint: FloatArray = np.zeros((0, n_groups, n_blocks))
         self.cell_index: dict[int, int] = {}
         # Shared.
         self.s_counts = np.zeros((n_groups, n_blocks, _STATES))
@@ -209,6 +220,7 @@ class OnlineMixedMembership:
         self.law = np.zeros((n_groups, n_blocks, _STATES))
         self.log_law = np.zeros((n_groups, n_blocks, _STATES))
         # Bookkeeping.
+        self.free_energy_after_events = float("nan")
         self.batches = 0
         self.operations = 0
         self.event_operations = 0
@@ -303,6 +315,11 @@ class OnlineMixedMembership:
         if self.s_nu is not None:
             self.s_nu.ensure(stop)
             self.s_nu.data[start:stop] = 0.0
+        if self.s_joint is not None:
+            self.s_joint.ensure(stop)
+            self.s_joint.data[start:stop] = 0.0
+        self.cell_stored.ensure(stop)
+        self.cell_stored.data[start:stop] = False
         self.cell_member.data[start:stop] = members
         self.cell_item.data[start:stop] = items
         self.cell_state.data[start:stop] = 0
@@ -468,7 +485,88 @@ class OnlineMixedMembership:
         roles_now = np.einsum("mc,clq->mlq", posterior, follows).argmax(axis=2)
         self.roles.data[rows] = roles_now
         self.operations += 2 * cells.size * n_blocks * n_profiles
+        self._joint = np.moveaxis(by_role, 2, 1)  # (cells, Q, L), read by visit
         return cells, local, nu, role_statistic, counts
+
+    # The free energy across a batch --------------------------------------------------------
+
+    def _follows(self) -> FloatArray:
+        assert self.profiles is not None
+        n_profiles, n_blocks = self.profiles.shape
+        follows = np.zeros((n_profiles, n_blocks, self.settings.n_groups))
+        follows[np.arange(n_profiles)[:, np.newaxis], np.arange(n_blocks), self.profiles] = 1.0
+        return follows
+
+    def _revote(self, cells: IntArray, before: IntArray) -> None:
+        """A stored cell got a vote: its stored joint moves from the old state to the new one.
+
+        The posterior ``q`` is left as it was, which is still a valid distribution of the
+        latent variables: the free energy then reads the new data at the old ``q``.
+        """
+        if cells.size == 0 or self.s_joint is None or self.s_n is None:
+            return
+        member = self.cell_member.data[cells]
+        after = self.cell_state.data[cells]
+        joint = self.s_joint.data[cells]
+        np.subtract.at(self.s_n.data, (member, slice(None), slice(None), before), joint)
+        np.add.at(self.s_n.data, (member, slice(None), slice(None), after), joint)
+        for state, sign in ((before, -1.0), (after, 1.0)):
+            for position in range(cells.size):
+                self.s_counts[:, :, state[position]] += sign * joint[position]
+
+    def _extend(self, rows: IntArray) -> None:
+        """Extend the stored posterior of the members ``rows`` to their cells not yet stored.
+
+        The posterior of the profiles stays as the last visit left it (the prior of the
+        memberships for a member never visited); each new cell takes the law of its block
+        given the profile at the current parameters. This is a valid ``q``: the free energy
+        then measures what the new data change before the algorithm moves.
+        """
+        if self.s_joint is None or self.s_n is None or self.s_nu is None:
+            return
+        assert self.profiles is not None
+        table = self.profiles
+        n_blocks = self.settings.n_blocks
+        follows = self._follows()
+        rows = np.unique(rows)
+        fresh = rows[~self.included.data[rows]]
+        if fresh.size:
+            log_theta = np.log(np.maximum(self.theta.data[fresh], _TINY))
+            prior = np.exp(log_theta[:, table].sum(axis=2))
+            prior /= prior.sum(axis=1, keepdims=True)
+            self.posterior.data[fresh] = prior
+            self.s_theta.data[fresh] = np.einsum("mc,clq->mq", prior, follows)
+            self.entropy.data[fresh] = -(prior * np.log(np.maximum(prior, _TINY))).sum(axis=1)
+            self.s_n.data[fresh] = 0.0
+            self.included.data[fresh] = True
+        cells = self._cells_of(rows)
+        cells = cells[~self.cell_stored.data[cells]]
+        if cells.size == 0:
+            return
+        local = np.searchsorted(rows, self.cell_member.data[cells])
+        item = self.cell_item.data[cells]
+        state = self.cell_state.data[cells]
+        blocks = np.arange(n_blocks)
+        terms = self.phi.data[item][:, np.newaxis, :] * np.moveaxis(
+            self.law[table, blocks][:, :, state], 2, 0
+        )
+        share = terms / np.maximum(terms.sum(axis=2), _TINY)[:, :, np.newaxis]
+        posterior = self.posterior.data[rows][local]
+        weighted = share * posterior[:, :, np.newaxis]
+        joint = np.einsum("ncl,clq->nql", weighted, follows)
+        nu = joint.sum(axis=1)
+        self.s_nu.data[cells] = nu
+        self.s_joint.data[cells] = joint
+        np.add.at(self.s_phi.data, (item[:, np.newaxis], blocks), nu)
+        member = self.cell_member.data[cells]
+        for position in range(cells.size):
+            self.s_n.data[member[position], :, :, state[position]] += joint[position]
+            self.s_counts[:, :, state[position]] += joint[position]
+        cell_entropy = -(share * np.log(np.maximum(share, _TINY))).sum(axis=2)
+        self.entropy.data[rows] += np.bincount(
+            local, weights=(posterior * cell_entropy).sum(axis=1), minlength=rows.size
+        )
+        self.cell_stored.data[cells] = True
 
     # The three moves ---------------------------------------------------------------------
 
@@ -525,6 +623,11 @@ class OnlineMixedMembership:
                 )
                 self.s_n.data[rows] += change
                 self.s_counts += change.sum(axis=0)
+                if self.s_joint is not None:
+                    self.s_joint.data[cells] += gain[local][:, np.newaxis, np.newaxis] * (
+                        self._joint - self.s_joint.data[cells]
+                    )
+            self.cell_stored.data[cells] = True
             self.s_theta.data[rows] += gain[:, np.newaxis] * (
                 role_statistic - self.s_theta.data[rows]
             )
@@ -614,8 +717,14 @@ class OnlineMixedMembership:
 
     # The loop ----------------------------------------------------------------------------
 
-    def apply(self, batch: Batch) -> IntArray:
-        """Apply one batch of events, as Algorithm 3 does. Returns the members visited."""
+    def apply(self, batch: Batch, *, track_free_energy: bool = False) -> IntArray:
+        """Apply one batch of events, as Algorithm 3 does. Returns the members visited.
+
+        With ``track_free_energy`` (exact E step), the free energy is also read after the
+        events and before any visit, the stored posteriors extended to the new data
+        (:meth:`_extend`, :meth:`_revote`), in ``free_energy_after_events``: what the
+        batch adds is then split into a part of the data and a part of the algorithm.
+        """
         touched = batch.touched_members
         if batch.member.size:
             members_after = max(self.n_members, int(np.max(batch.member)) + 1)
@@ -628,7 +737,18 @@ class OnlineMixedMembership:
         shows = batch.of_kind(Kind.SHOW)
         self._show(batch.member[shows], batch.item[shows])
         votes = batch.of_kind(Kind.VOTE)
+        tracking = track_free_energy and self.s_joint is not None
+        if tracking and votes.size:
+            keys = (batch.member[votes] * (1 << 32) + batch.item[votes]).tolist()
+            positions = np.fromiter((self.cell_index[key] for key in keys), dtype=np.int64)
+            revoted = positions[self.cell_stored.data[positions]]
+            states_before = self.cell_state.data[revoted].copy()
         self._vote(batch.member[votes], batch.item[votes], batch.level[votes])
+        if tracking:
+            if votes.size:
+                self._revote(revoted, states_before)
+            self._extend(touched)
+            self.free_energy_after_events = self.free_energy()
         before = self.operations
         self.visit(touched, restart=True)
         self.batches += 1

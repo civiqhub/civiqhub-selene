@@ -1,0 +1,207 @@
+# Protocol: the online estimator as a dynamical system
+
+Status: written on 2026-12-14, before any confirmatory run. The predictions are in
+[PREDICTIONS.md](PREDICTIONS.md), a byte-for-byte copy of the frozen predictions written by
+the theory side of the study the same day (MD5 `0cb455b9b700889575917a3a48da3d58`). This file
+says how the bench tests them: the experiments, the seeds, how each measure is computed, and
+what a pilot on other seeds showed before the protocol was frozen. Any change after the first
+confirmatory run is listed at the end, with its date and reason.
+
+PREDICTIONS.md cites working notes of the theory that are not in this repository
+(`mesures_banc.md`, the control scripts `controle_kappa.py` and `controle_suivi.py`, an
+internal note). The two scripts are toy linear models that check the formulas of P2a and P3;
+the bench does not depend on them.
+
+## What is tested
+
+Seven predictions on the online mixed-membership co-clustering of `selene_stream.online`:
+
+| | Claim, in short | Experiment |
+| --- | --- | --- |
+| P1 | The free energy of the exact incremental EM never decreases over a visit or an M step | E2, E3a |
+| P2a | On a fixed table, the error contracts at a rate between two bounds set by the rate of EM, the share of cells visited per batch and the pass period | E2 |
+| P2b | On a growing table, the error is input-to-state stable with the same rate | E3b |
+| P3 | Under drift, the error is U-shaped in a floor on the member step | E4 |
+| P4 | Zeros of `phi` at `beta = 1`: mostly target zeros for EXACT, spurious ones more frequent and persistent with recomputed contributions | E3a |
+| P5 | The warm state is as close to the truth as a cold refit | E3a |
+| P6 | Fewer shown cells per member make EM and the online estimator slower | E2 |
+| P7 | Arrivals sorted by group raise the error while they last | E7 |
+
+## Estimators
+
+Shape `Q = L = 3` (27 profiles), `alpha = 1.2` everywhere, `beta` as stated.
+
+- **EXACT**: `Settings(estep="exact")`, the exact incremental EM (gain "replace").
+- **A3-stored**, **A3-recomputed**: `Settings(estep="sampled", contributions=...)`,
+  Algorithm 3, three sweeps per visit.
+- **A3-floor(γ_min)**: A3-stored with `step_floor=γ_min`.
+- Refresh of the shared parameters after every batch; a pass every R = 10 batches unless
+  stated.
+- **Response model: an exact M step.** Every estimator and every polish of the experiments
+  uses `response="exact"` (`selene_stream.responses.ExactOrdinalProbit`): the engine's
+  ordinal probit, with its inner EM on the latent opinion run to convergence (see the
+  pilot below for why). The cold refits are the engine's `MixedMembershipBlockModel`,
+  unchanged. An exploratory arm of E3b runs A3-stored with the engine's own M step.
+
+## Experiments
+
+All data are synthetic. The tables of the world are those of S0
+(`scenarios.stationary`, `Tables.separated(3, 3, seed=1)`).
+
+**E2, fixed table** (`experiments._e2`). 400 members, 60 propositions, `c` shown cells per
+member (drawn uniformly), memberships 75 % pure, item memberships 80 % pure, states drawn
+from the model. `alpha = beta = 1.2`. The cold refit of the table gives the start; the
+online state starts from it mixed at 50 % with uniform memberships, then makes one pass.
+Each batch visits 40 members (f = 0.1), uniformly or by a Zipf law of exponent 1 on a
+random ranking of the members; a pass every R batches. The run stops once every increment
+of the last R batches is under 1e-10 (cap 15 000 batches; A3: 2 000 batches).
+- c = 10: R in {5, 20} × {uniform, Zipf} × {EXACT, A3-stored}; P1 on EXACT, Zipf, R = 5,
+  three visit orders, 60 batches, the free energy read after every single visit, every
+  refresh and every pass.
+- c in {5, 10, 20, 40}: EXACT, R = 5, uniform (P6).
+
+**E3a, the stream S0** (`experiments._e3a`). Horizon 216 h, start 48 h (cold refit of the
+first snapshot, then 60 passes of settling), batches of 1 h, R = 10. EXACT, A3-stored,
+A3-recomputed on the same event log, `beta` in {1, 1.2}. A checkpoint every 24 h with a
+cold reference: the engine's refit of the snapshot, then exact EM from it until the
+relative change of the objective falls under 1e-10 (at most 5 000 iterations); the raw
+refit is recorded too (`coldraw`). EXACT splits the change of its free energy at every
+batch.
+
+**E3b, the stream S0 with polished setpoints** (`experiments._e3b`). As E3a with
+`beta = 1.2`, R in {5, 20}, EXACT and A3-stored (and the exploratory A3-stored with the
+engine's M step), no cold refit; a polished setpoint every 6 batches; the warm state matched
+to the truth at every batch. The fixed-table reference of P2b is the table of the stream
+frozen at 216 h, restarted from the final EXACT state (polished, then mixed at 50 % with
+uniform memberships) and visited by the members the stream touched after 132 h, batch by
+batch, in their order, cycled; same R; EXACT.
+
+**E4, drift and floor** (`experiments._e4`). S0, and S1 with a fifth, half or all of the
+pure members of group 0 moving to group 1 between 132 h and 216 h (the whole second half
+of the run): shares 0.2, 0.5, 1 are δ1 < δ2 < δ3. `beta = 1.2`, A3-floor with
+γ_min in {0 (none), 0.02, 0.05, 0.1, 0.2}, on the same event log per seed and drift. A
+polished setpoint every 12 batches from 132 h (8 per run).
+
+**E7, arrival order** (`experiments._e7`). 60 members at 0 h, then 4 arrivals per hour
+until 120 h (`scenarios.arrival_phase`), sorted by main group or at random; horizon 216 h,
+start 24 h, `beta = 1.2`, R = 10, EXACT and A3-stored. A polished setpoint every 6 batches;
+the warm state matched to the truth at every batch; a cold reference (polished as in E3a)
+at 150 h. With R = 10 the passes after the last arrival fall at 124 h, 134 h and 144 h:
+150 h is after three passes.
+
+## Seeds
+
+Confirmatory: world and estimator seeds 0 to 9 (K = 10) for every experiment. The control of
+the Aitken extrapolation (full polish to a relative change of 1e-10, at most 5 000
+iterations) runs on seed 0 of each configuration at five batches: E3b 36, 72, 108, 144,
+168; E4 96, 120, 144, 156, 168; E7 36, 72, 108, 126, 162. Pilot: seeds 100 to 102, never
+reused.
+
+## How each measure is computed
+
+- **ŝ** = `S_n / |Omega|`: `state.s_counts / n_cells` for the warm state; the counts of the
+  engine's E step for EM.
+- **Polished setpoint** (`observe.setpoint_record`, `polish.polish`): exact EM (exact M step)
+  from the warm parameters on the snapshot at the end of the batch, 300 iterations; ρ̂ is
+  fitted on the increments `||ŝ_{t+1} − ŝ_t||_1` from iteration 100 until they first fall
+  under 1e-11 (the floor of floating point is near 1e-13 and is reached before 300 on
+  these tables); if fewer than 30 iterations remain, the window is the 30 iterations
+  before the floor (`shifted`). `rho_late` is the fit on the last third of the window;
+  stable if `1 − rho_late` is within 25 % of `1 − rho`. Aitken:
+  `ŝ_pol = ŝ_T + (ŝ_T − ŝ_{T−1}) ρ̂ / (1 − ρ̂)`. e_b, δ_b, the flag of a batch whose Aitken
+  correction exceeds half of e_b, and the control are as in PREDICTIONS.md.
+- **ρ̂ of a table** (P2a, P6): the same fit on EM started at the cold refit of the table.
+- **κ̂ on a fixed table** (P2a, P6): `exp` of the slope of `log ||ŝ_b − ŝ_{b−1}||_1`
+  against b over every batch from the first pass to the stop; as a check, the rate of the
+  sums of the increments over each period of R batches, to the power 1/R.
+- **f_b** (`visited_share`): the cells of the members visited by the batch over all the
+  shown cells after the batch, cell-weighted; f̄ its mean over batches without a pass.
+  κ_low and κ_high use ρ̂ of the table and f̄ of the run.
+- **ISS regression** (P2b): on the setpoints of a run, every Δ = 6 batches,
+  `e_k = κ_Δ e_{k−1} + a δ_k + c`, ordinary least squares; κ̂ = κ_Δ^(1/6). Setpoints with
+  a label change since the previous one, or flagged, are left out. The slope test is the
+  OLS slope of e_b against b over the setpoints of the second half (b > 84).
+- **Label change**: the matching of the warm state to the truth (`align.match` on the
+  tables and the memberships of the opened propositions) differs from that of the
+  previous batch.
+- **Zeros** (`observe.zero_record`): on the propositions with a shown cell, warm
+  `phi < 1e-12`; the cold reference's blocks are matched to the warm ones by
+  `align.match`; target, spurious and between as in PREDICTIONS.md. Persistence: the share
+  of the spurious entries of a checkpoint that are still warm zeros at the next one (no
+  reset ever happens in these runs).
+- **J per cell**: the engine's objective (log-likelihood plus log prior) over the number
+  of shown cells (`references.evaluate`); J_pol is that of the polished setpoint.
+- **P5**: the TV of the tables to the truth after matching, warm and cold reference, at the
+  last checkpoint (216 h).
+- **P7**: "during arrivals" = setpoints and batches up to 120 h; the J gap at 150 h is
+  J_cold − J_pol per cell, J_cold of the cold reference.
+- **SE**: standard deviation across seeds over √K; a difference "by 2 SE" uses the SE of
+  the paired difference across seeds when the two arms share the seeds.
+
+## How the verdicts are read (`scripts/report.py`)
+
+- **P1**: confirmed if no decrease beyond 1e-9 |F| in E2 (every visit, refresh and pass)
+  and in E3a (ΔF_algo of every batch of EXACT, both β); refuted otherwise.
+- **P2a**: per configuration (R, activity), the mean of r and of r_low over the seeds whose
+  ρ̂ is stable; the thresholds of PREDICTIONS.md apply to these means. Confirmed if every
+  EXACT configuration is confirmed; refuted if one is refuted.
+- **P2b**: per configuration (R, variant), one regression pooled over the seeds; the slope
+  test is the mean over seeds of the per-seed OLS slope of e_b on b (second half), over
+  its SE (t). The reference `1 − κ̂_P2a` is the mean over seeds of the replay of that R.
+  If the Aitken control fails for a configuration, its verdict is at best inconclusive.
+- **P3**: e per run = mean of e_b over its unflagged setpoints; per (drift, γ_min), mean
+  and SE over seeds; differences paired by seed. "The best γ_min does not decrease from
+  δ1 to δ3" is read as a non-decreasing sequence over δ1, δ2, δ3. "The error increases
+  with γ_min" is read as a mean strictly increasing over the five values.
+- **P4**: counts summed over the checkpoints after the start (24 h to 216 h), per seed;
+  (a) pools EXACT's target and spurious zeros over seeds; (b) compares spurious zeros per
+  checkpoint, paired by seed, and pools the persistence of A3-stored and A3-recomputed;
+  (c) uses J_cold − J_warm per cell averaged over the checkpoints of a seed, paired.
+- **P5**: the mean over seeds of the per-seed ratio.
+- **P6**: a level whose ρ̂ is unstable in more than half of the seeds makes P6
+  inconclusive; otherwise seeds with an unstable ρ̂ are left out at that level. Steps are
+  differences paired by seed.
+- **P7**: a verdict per variant (EXACT, A3-stored), differences paired by seed; the
+  prediction is confirmed or refuted if both variants agree, mixed otherwise.
+
+## Pilot (seeds 100 to 102), seen before freezing
+
+1. **The engine's M step is generalised.** `OrdinalProbit.update` takes at most 10 steps of
+   an inner EM on the latent opinion and stops once the parameters move by less than 1e-8.
+   Near the fixed point it then takes one inner step per outer iteration, and the rate of
+   the outer EM becomes that of the inner one. On an E2 table (seed 100, c = 20), EM with
+   the engine's M step had a rate of 0.967 over iterations 100-200 and 0.983 over
+   200-400, while the online estimator contracted at 0.9835 per batch, outside the two
+   bounds computed from that rate. With an exact M step, EM's rate was 0.941 and flat
+   from iteration 20 to 200, the bounds were κ_low = 0.9832 and κ_high = 0.9879, and the
+   online estimator contracted at 0.9834 to 0.9838 per batch in its last three quarters:
+   the lower bound, as predicted for uniform visits. The protocol therefore uses the exact
+   M step (the premise of the predictions) and keeps the engine's as an exploratory arm.
+   The engine itself is not changed.
+2. **The exact M step does not always exist.** Where a spread sits on its floor (0.3) and
+   the votes of a co-cluster are almost unanimous, the likelihood of its mean is nearly
+   flat; the exact M step then stops after 300 inner steps and keeps its result only if it
+   beats the engine's update. This was seen on a small test table (200 members, 8 cells),
+   not on the E2 tables of the pilot.
+3. **P6 levels.** The proposed levels {5, 10, 20, 40} move ρ̂: on the three pilot seeds,
+   1 − ρ̂ (exact M) averaged 0.028, 0.038, 0.039 and 0.053, and 1 − κ̂ (R = 5, uniform)
+   0.006, 0.012, 0.013 and 0.016, with a large spread across seeds (1 − ρ̂ from 0.020 to
+   0.062 at 10 cells). The step from 10 to 20 cells is small: the prediction is kept as
+   frozen, with these levels, knowing that this step may decide it.
+4. **What else the pilot showed** (not used to change anything): ρ̂ was stable on all
+   twelve pilot tables; on the base level, r was 1.48 to 1.56 for R = 5 with uniform
+   visits (r_low 1.39), 1.37 to 1.41 with Zipf, 2.96 to 3.07 for R = 20 uniform (r_low
+   2.84 to 2.88) and 2.18 to 2.24 with Zipf; the free energy never decreased in
+   3 × 3 × 2 472 steps. On a short stream (24 batches, seed 0), e_b was 0.07 to 0.3 in L1
+   and the polished setpoints had ρ̂ from 0.94 to 0.997: EM from the warm state still
+   moves along slow directions (in S0, groups 2 and 3 vote alike on two blocks of
+   three).
+
+## Not in this protocol
+
+Scaling (E5, E6) and the contract for the engine come with the next pull request. S2, S3,
+S5 and S6 are simulated by the bench but not tested here.
+
+## Deviations
+
+None yet.

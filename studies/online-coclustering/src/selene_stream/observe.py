@@ -24,25 +24,72 @@ warm state, of a cold refit and of the truth (the three errors of the study; the
 read on its log-likelihood, since its pure members sit on the edge of the simplex where the
 prior is minus infinity), and the errors of each against the truth after matching groups
 and blocks (:mod:`selene_stream.align`), on the members with at least one shown cell.
+With a cold refit, the zeros of ``phi`` are sorted (:func:`zero_record`): a warm zero is a
+*target* zero when the cold refit, its blocks matched to the warm ones, has a zero there
+too, *spurious* when the cold value exceeds ``1e-3``, and *between* otherwise.
+
+At the batches of the plan, the local setpoint (:func:`setpoint_record`): the engine's exact
+EM run from the warm state on the table seen so far (:mod:`selene_stream.polish`), and the
+algorithmic error ``e_b = ||s_warm - s_pol||_1`` on the expected counts per shown cell.
+
+At every batch, if asked, the matching of the warm state to the truth (:func:`label_record`),
+whose changes are the label changes of the run.
 """
 
+import time
 from dataclasses import asdict, dataclass
 from typing import Any
 
 import numpy as np
 
 from civiqhub_selene.blocks._arrays import FloatArray, IntArray
-from selene_stream.align import Matching, errors
+from selene_stream.align import Matching, errors, match
 from selene_stream.events import Batch, Kind, Snapshot
 from selene_stream.online import OnlineMixedMembership
+from selene_stream.polish import polish
 from selene_stream.references import Fit, cold_fit, evaluate, truth_parameters, warm_parameters
 from selene_stream.simulate import Truth
+from selene_stream.world import Tables
 
-__all__ = ["Shared", "batch_record", "checkpoint_record", "level_scores", "shared_tables"]
+__all__ = [
+    "Cold",
+    "Shared",
+    "batch_record",
+    "checkpoint_record",
+    "label_record",
+    "level_scores",
+    "setpoint_record",
+    "shared_tables",
+    "zero_record",
+]
 
 _TINY = 1e-300
 ZERO = 1e-6
-"""Under this value a membership or a statistic counts as a zero of the edge."""
+"""Under this value a membership or a statistic counts as near the edge (cheap, per batch)."""
+ZERO_PHI = 1e-12
+"""Under this value an entry of ``phi`` is a zero of the protocol."""
+CLEAR = 1e-3
+"""A warm zero is spurious when the matched cold value exceeds this one."""
+
+
+@dataclass(frozen=True, eq=False)
+class Cold:
+    """The cold reference of a checkpoint.
+
+    Attributes:
+        raw: The engine's refit from scratch (generalised M step of the probit, stopped by
+            the engine's own rule).
+        reference: What the checkpoint compares with: ``raw`` itself, or ``raw`` polished
+            by exact EM (exact M step) until the relative change of the objective falls
+            under 1e-10.
+        polish_iterations: Iterations of that polish (0 without).
+        polish_converged: The polish reached its tolerance.
+    """
+
+    raw: Fit
+    reference: Fit
+    polish_iterations: int = 0
+    polish_converged: bool = False
 
 
 @dataclass(frozen=True, eq=False)
@@ -172,6 +219,136 @@ def batch_record(
     return record
 
 
+def zero_record(warm: Fit, cold: Fit, snapshot: Snapshot) -> dict[str, Any]:
+    """Sort the zeros of the warm ``phi`` against the cold refit (see the module docstring).
+
+    Read on the propositions with at least one shown cell. The blocks of the cold refit
+    are matched to those of the warm state by :func:`selene_stream.align.match`. The
+    entries are returned as ``[proposition, block]`` pairs, in the labels of the warm
+    state, so that the persistence of a zero can be read from one checkpoint to the next.
+    """
+    matching = match(cold.tables, cold.item_memberships, warm.tables, warm.item_memberships)
+    blocks = np.array(matching.blocks, dtype=np.int64)
+    seen = snapshot.shown.any(axis=0)
+    items = snapshot.items[seen]
+    warm_phi = warm.item_memberships[seen]
+    cold_phi = cold.item_memberships[seen][:, blocks]
+    warm_zero = warm_phi < ZERO_PHI
+    target = warm_zero & (cold_phi < ZERO_PHI)
+    spurious = warm_zero & (cold_phi > CLEAR)
+    between = warm_zero & ~target & ~spurious
+
+    def pairs(mask: np.ndarray) -> list[list[int]]:
+        rows, columns = np.nonzero(mask)
+        return [[int(items[r]), int(c)] for r, c in zip(rows, columns, strict=True)]
+
+    return {
+        "zeros_entries": int(warm_phi.size),
+        "zeros_warm": int(warm_zero.sum()),
+        "zeros_cold": int((cold_phi < ZERO_PHI).sum()),
+        "zeros_target": int(target.sum()),
+        "zeros_spurious": int(spurious.sum()),
+        "zeros_between": int(between.sum()),
+        "zeros_warm_pairs": pairs(warm_zero),
+        "zeros_spurious_pairs": pairs(spurious),
+    }
+
+
+def label_record(state: OnlineMixedMembership, truth: Truth, time: float) -> Matching:
+    """The matching of the warm state to the truth at ``time``, on the opened propositions."""
+    assert state.response is not None
+    opened = state.opened_items
+    response = state.response
+    tables = Tables(
+        vote_rate=np.asarray(response.vote_rate, dtype=np.float64),
+        latent_mean=np.asarray(response.latent_mean, dtype=np.float64),
+        latent_spread=np.asarray(response.latent_spread, dtype=np.float64),
+    )
+    true_tables = truth.tables.at(time)
+    if tables.shape != true_tables.shape:
+        settings = state.settings
+        return Matching(
+            tuple(range(settings.n_groups)), tuple(range(settings.n_blocks)), float("nan")
+        )
+    return match(tables, state.phi.data[opened], true_tables, truth.item_memberships[opened])
+
+
+def setpoint_record(
+    state: OnlineMixedMembership,
+    snapshot: Snapshot,
+    *,
+    iterations: int = 300,
+    fit_from: int = 100,
+    floor: float = 1e-11,
+    full_budget: int | None = None,
+    full_tolerance: float = 1e-10,
+) -> dict[str, Any]:
+    """The local setpoint of the state on ``snapshot`` and the algorithmic error ``e_b``.
+
+    ``s_pol`` is the Aitken limit of :func:`selene_stream.polish.polish` run for
+    ``iterations`` from the warm parameters; ``e`` is ``||s_warm - s_pol||_1`` and ``e_raw``
+    the same without the extrapolation. A batch whose Aitken correction exceeds half of
+    ``e`` is ``flagged``. With ``full_budget``, EM is also run until the relative change of
+    its objective falls under ``full_tolerance`` (the control of the extrapolation):
+    ``e_full`` is then the error to that state.
+    """
+    settings = state.settings
+    alpha, beta = settings.voter_concentration, settings.item_concentration
+    warm = warm_parameters(state, snapshot)
+    n_cells = max(int(snapshot.shown.sum()), 1)
+    s_warm = state.s_counts / n_cells
+    tic = time.perf_counter()
+    polished = polish(
+        snapshot,
+        warm,
+        voter_concentration=alpha,
+        item_concentration=beta,
+        iterations=iterations,
+        fit_from=fit_from,
+        floor=floor,
+    )
+    seconds = time.perf_counter() - tic
+    e = float(np.abs(s_warm - polished.s_aitken).sum())
+    correction = polished.aitken_correction
+    record: dict[str, Any] = {
+        "batch": state.batches,
+        "time": snapshot.time,
+        "cells": n_cells,
+        "e": e,
+        "e_raw": float(np.abs(s_warm - polished.s_hat).sum()),
+        "aitken_correction": correction,
+        "flagged": bool(correction > 0.5 * e),
+        "rho": polished.rho,
+        "rho_late": polished.rho_late,
+        "stable": polished.stable,
+        "window": list(polished.window),
+        "shifted": polished.shifted,
+        "objective_per_cell_start": polished.objective_start / n_cells,
+        "objective_per_cell_pol": polished.objective / n_cells,
+        "s_warm": s_warm.ravel().tolist(),
+        "s_pol": polished.s_aitken.ravel().tolist(),
+        "seconds": seconds,
+    }
+    if full_budget is not None:
+        full = polish(
+            snapshot,
+            warm,
+            voter_concentration=alpha,
+            item_concentration=beta,
+            iterations=full_budget,
+            tolerance=full_tolerance,
+            fit_from=fit_from,
+            floor=floor,
+        )
+        e_full = float(np.abs(s_warm - full.s_hat).sum())
+        record["e_full"] = e_full
+        record["full_iterations"] = full.iterations
+        record["full_converged"] = full.converged
+        record["full_gap"] = abs(e - e_full) / e_full if e_full > 0 else float("nan")
+        record["objective_per_cell_full"] = full.objective / n_cells
+    return record
+
+
 def checkpoint_record(
     state: OnlineMixedMembership,
     snapshot: Snapshot,
@@ -180,15 +357,18 @@ def checkpoint_record(
     cold: bool = True,
     seed: int = 0,
     previous: Matching | None = None,
-    cold_cache: dict[float, Fit] | None = None,
+    cold_cache: dict[float, Cold] | None = None,
+    polish_cold: bool = False,
 ) -> tuple[dict[str, Any], Matching, Fit | None]:
     """The measures of a checkpoint on ``snapshot``. See the module docstring.
 
-    ``cold_cache`` keeps the cold fits by instant: runs on the same event log share them,
-    since a cold fit does not depend on the online estimator.
+    ``cold_cache`` keeps the cold references by instant: runs on the same event log share
+    them, since a cold fit does not depend on the online estimator. With ``polish_cold``,
+    the reference is the engine's refit polished by exact EM (:class:`Cold`); the raw refit
+    is then also recorded, under the name ``coldraw``.
 
     Returns the record, the matching of the warm state (to count label switches against
-    the ``previous`` one) and the cold fit, when one was made.
+    the ``previous`` one) and the cold reference, when one was made.
     """
     settings = state.settings
     alpha, beta = settings.voter_concentration, settings.item_concentration
@@ -201,9 +381,9 @@ def checkpoint_record(
     cold_value: Fit | None = None
     if cold:
         if cold_cache is not None and t in cold_cache:
-            cold_value = cold_cache[t]
+            reference = cold_cache[t]
         else:
-            cold_value = cold_fit(
+            raw = cold_fit(
                 snapshot,
                 settings.n_groups,
                 settings.n_blocks,
@@ -211,10 +391,26 @@ def checkpoint_record(
                 voter_concentration=alpha,
                 item_concentration=beta,
             )
+            reference = Cold(raw, raw)
+            if polish_cold:
+                polished = polish(
+                    snapshot,
+                    raw,
+                    voter_concentration=alpha,
+                    item_concentration=beta,
+                    iterations=5000,
+                    tolerance=1e-10,
+                )
+                reference = Cold(raw, polished.fit, polished.iterations, polished.converged)
             if cold_cache is not None:
-                cold_cache[t] = cold_value
+                cold_cache[t] = reference
+        cold_value = reference.reference
         fits["cold"] = cold_value
-        record["cold_seconds"] = cold_value.seconds
+        if reference.reference is not reference.raw:
+            fits["coldraw"] = reference.raw
+            record["cold_polish_iterations"] = reference.polish_iterations
+            record["cold_polish_converged"] = reference.polish_converged
+        record["cold_seconds"] = reference.raw.seconds
     matching_warm: Matching | None = None
     # A member without a shown cell is read by its prior alone: the errors on the members
     # and their roles are read on the members with at least one shown cell.
@@ -247,6 +443,8 @@ def checkpoint_record(
         matching_warm = Matching(
             tuple(range(settings.n_groups)), tuple(range(settings.n_blocks)), float("nan")
         )
+    if cold_value is not None:
+        record.update(zero_record(warm, cold_value, snapshot))
     record["label_switch"] = int(
         previous is not None
         and (previous.groups != matching_warm.groups or previous.blocks != matching_warm.blocks)
