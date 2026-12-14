@@ -139,10 +139,10 @@ def test_the_exports_are_read_from_the_code() -> None:
     assert "LatentBlockModel" in _exports("civiqhub_selene.blocks")
     assert _exports("civiqhub_selene.ordinal") == [
         "SCORES",
+        "Agora",
         "Histograms",
         "LevelCounts",
         "VerdictRule",
-        "VerdictTriangle",
         "VoteCounts",
         "place",
     ]

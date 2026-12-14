@@ -1,6 +1,6 @@
 # Règle, certitude et échelles
 
-The position of a proposal in the [triangle of verdicts](index.md) depends on its votes only. Its verdict depends on a rule, and whether the verdict is shown depends on how sure it is. This page goes through each setting, the scales the triangle reads, and how the service runs the computation. The tests of the repository run every Python block of this page and compare what it prints with the output shown. The data are synthetic.
+The position of a proposal in the [Agora](index.md) depends on its votes only. Its verdict depends on a rule, and whether the verdict is shown depends on how sure it is. This page goes through each setting, the scales the Agora reads, and how the service runs the computation. The tests of the repository run every Python block of this page and compare what it prints with the output shown. The data are synthetic.
 
 ## The rule: two thresholds
 
@@ -32,13 +32,13 @@ The same proposal is adopted under the default rule, debated by a group that wan
 
 ## The certainty: how many votes are enough
 
-A position computed from 15 votes is less sure than the same position computed from 150. {py:class}`~civiqhub_selene.ordinal.VerdictTriangle` measures it: it draws `draws` plausible histograms (400 by default) from the posterior of the shares given the votes, a Dirichlet distribution with Jeffreys' prior, $\operatorname{Dirichlet}(N_1 + \frac12, \dots, N_K + \frac12)$, places each of them, and counts the share that get the verdict of the position. That share is the **certainty**.
+A position computed from 15 votes is less sure than the same position computed from 150. {py:class}`~civiqhub_selene.ordinal.Agora` measures it: it draws `draws` plausible histograms (400 by default) from the posterior of the shares given the votes, a Dirichlet distribution with Jeffreys' prior, $\operatorname{Dirichlet}(N_1 + \frac12, \dots, N_K + \frac12)$, places each of them, and counts the share that get the verdict of the position. That share is the **certainty**.
 
 ```{raw} html
 <figure class="selene-figure">
-  <img class="only-light" src="../_static/verdicts/certainty-light.svg" alt="Two triangles with the same proposal, its votes in the same proportions. On the left, 15 votes: the cloud of posterior draws is wide and crosses into the debate region; certainty 67 %, called uncertain. On the right, 150 votes: the cloud is tight, mostly in the adopt region; certainty 81 %, called adopt.">
-  <img class="only-dark" src="../_static/verdicts/certainty-dark.svg" alt="Two triangles with the same proposal, its votes in the same proportions. On the left, 15 votes: the cloud of posterior draws is wide and crosses into the debate region; certainty 67 %, called uncertain. On the right, 150 votes: the cloud is tight, mostly in the adopt region; certainty 81 %, called adopt.">
-  <figcaption>One proposal, votes in the proportions 1, 1, 3, 6, 4 from −2 to +2, with 15 votes (left) and 150 (right). Each small dot is a posterior draw, coloured by its verdict; the black dot is the position. Computed by <code>VerdictTriangle</code>.</figcaption>
+  <img class="only-light" src="../_static/agora/certainty-light.svg" alt="Two triangles with the same proposal, its votes in the same proportions. On the left, 15 votes: the cloud of posterior draws is wide and crosses into the debate region; certainty 67 %, called uncertain. On the right, 150 votes: the cloud is tight, mostly in the adopt region; certainty 81 %, called adopt.">
+  <img class="only-dark" src="../_static/agora/certainty-dark.svg" alt="Two triangles with the same proposal, its votes in the same proportions. On the left, 15 votes: the cloud of posterior draws is wide and crosses into the debate region; certainty 67 %, called uncertain. On the right, 150 votes: the cloud is tight, mostly in the adopt region; certainty 81 %, called adopt.">
+  <figcaption>One proposal, votes in the proportions 1, 1, 3, 6, 4 from −2 to +2, with 15 votes (left) and 150 (right). Each small dot is a posterior draw, coloured by its verdict; the black dot is the position. Computed by <code>Agora</code>.</figcaption>
 </figure>
 ```
 
@@ -85,4 +85,4 @@ On five levels, {py:class}`~civiqhub_selene.ordinal.VoteCounts` and {py:class}`~
 
 ## Through the service
 
-The [computation service](../service.md#the-kind-regimehistogram) runs the triangle as the job kind `regime.histogram`, since contract 1.3.0. A submission holds, for each proposal at one revision, its counts of votes: on the five scores from $-2$ to $+2$ (payload schema 1), or on the $K$ levels of its declared scale, from 2 to 11 (payload schema 2, since contract 1.4.0). It holds no voter and no individual vote. The settings of the submission are those of this page, with the same defaults, and the result gives, for each proposal, its position, verdict, certainty, the share of draws per verdict, its call and the first posterior positions.
+The [computation service](../service.md#the-kind-regimehistogram) runs the Agora as the job kind `regime.histogram`, since contract 1.3.0. A submission holds, for each proposal at one revision, its counts of votes: on the five scores from $-2$ to $+2$ (payload schema 1), or on the $K$ levels of its declared scale, from 2 to 11 (payload schema 2, since contract 1.4.0). It holds no voter and no individual vote. The settings of the submission are those of this page, with the same defaults, and the result gives, for each proposal, its position, verdict, certainty, the share of draws per verdict, its call and the first posterior positions.

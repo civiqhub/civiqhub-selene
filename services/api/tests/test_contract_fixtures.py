@@ -139,10 +139,10 @@ def test_the_reference_histograms_give_every_call(read_fixture: Reader) -> None:
 
 
 def test_the_contract_defaults_of_the_histograms_are_the_engine_defaults() -> None:
-    from civiqhub_selene.ordinal.verdicts import VerdictTriangle
+    from civiqhub_selene.ordinal.verdicts import Agora
 
     defaults = make_fixtures.regime_defaults()
-    engine = VerdictTriangle()
+    engine = Agora()
     assert defaults == {
         "debate_threshold": engine.rule.debate_threshold,
         "neutral_band": engine.rule.neutral_band,

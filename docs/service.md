@@ -13,7 +13,7 @@ What the service does not do:
 - **No durable state.** A job and its result live in memory for a bounded time and are lost when the service restarts. When to compute again, how to group the changes of the votes, which result is the last valid one and what is published belong to the backend, which owns the durable tracking, the retries and the publication (TechADR-061).
 - **One model, without weights.** The kind runs the single-membership model only: the service runs neither {py:class}`~civiqhub_selene.blocks.MixedMembershipBlockModel` nor survey weights, and the contract has no field of weights.
 - **No uncertainty.** The method defines none, and the result carries none ([Reading the results: uncertainty](model/reading-results.md#uncertainty)).
-- **No other method.** The kind runs co-clustering only; the triangle of verdicts has [its own kind](#the-kind-regimehistogram). No function chooses the shape, `select_shape` does not exist ([Choosing the shape](model/choosing-the-shape.md)); the estimation has no variational form.
+- **No other method.** The kind runs co-clustering only; the Agora has [its own kind](#the-kind-regimehistogram). No function chooses the shape, `select_shape` does not exist ([Choosing the shape](model/choosing-the-shape.md)); the estimation has no variational form.
 
 ## From a submission to the data of the model
 
@@ -115,10 +115,10 @@ Both results also carry `schema`, `available` and the `provenance` of the engine
 
 ## The kind `regime.histogram`
 
-A job of the kind `regime.histogram` (since contract 1.3.0) is one estimation of {py:class}`~civiqhub_selene.ordinal.VerdictTriangle` on the histograms of votes of the items of one project ([The ordinal family: the triangle of verdicts](model/ordinal.md#the-triangle-of-verdicts)). The submission holds no voter and no individual vote: for each item at one revision, its counts $N_k$ at the five scores from -2 to +2 (payload schema 1) or at the $K$ levels of its declared scale, from 2 to 11 (payload schema 2, since contract 1.4.0).
+A job of the kind `regime.histogram` (since contract 1.3.0) is one estimation of {py:class}`~civiqhub_selene.ordinal.Agora` on the histograms of votes of the items of one project ([The ordinal family: The Agora](model/ordinal.md#the-agora)). The submission holds no voter and no individual vote: for each item at one revision, its counts $N_k$ at the five scores from -2 to +2 (payload schema 1) or at the $K$ levels of its declared scale, from 2 to 11 (payload schema 2, since contract 1.4.0).
 
 - **The data.** Each item becomes one {py:class}`~civiqhub_selene.ordinal.VoteCounts` (schema 1) or {py:class}`~civiqhub_selene.ordinal.LevelCounts` (schema 2: only the order of the scores of its scale is read) named `<id>/<revision>`, and the items, in the order of the submission, one {py:class}`~civiqhub_selene.ordinal.Histograms`. The character `/` is not one of an opaque identifier, so the names are unique when the identifiers are. A snapshot without items is the explained absence `no_votes`.
-- **The settings.** `debate_threshold` and `neutral_band` are $\tau_{\mathrm{v}}$ and $\delta_{\mathrm{v}}$ of {py:class}`~civiqhub_selene.ordinal.VerdictRule`; `certainty`, `min_votes`, `draws` and `kept_samples` are those of {py:class}`~civiqhub_selene.ordinal.VerdictTriangle`. Their defaults are the engine defaults.
+- **The settings.** `debate_threshold` and `neutral_band` are $\tau_{\mathrm{v}}$ and $\delta_{\mathrm{v}}$ of {py:class}`~civiqhub_selene.ordinal.VerdictRule`; `certainty`, `min_votes`, `draws` and `kept_samples` are those of {py:class}`~civiqhub_selene.ordinal.Agora`. Their defaults are the engine defaults.
 - **The result.** `selene.regime.histogram.result/1` gives, for each item, its votes, its place $(w_{\mathrm{r}}, w_{\mathrm{d}}, w_{\mathrm{a}})$ (the exact fractions of the engine written as numbers), its verdict, its certainty, the share of the posterior draws per verdict, its call and the first posterior positions, then the number of items per call. The draws of an item are seeded by the seed and its name: they depend neither on the other items nor on their order.
 
 ## Reproducibility and identity

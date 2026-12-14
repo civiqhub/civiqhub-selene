@@ -6,7 +6,7 @@
 The names an agent sees say what they do (``debate_threshold``, ``neutral_band``…), so that
 any model reads them without the notation of the method (tau, delta), which each setting
 still gives under ``notation``. Each maps to one parameter of
-:class:`civiqhub_selene.ordinal.verdicts.VerdictTriangle`. The defaults are the engine's:
+:class:`civiqhub_selene.ordinal.verdicts.Agora`. The defaults are the engine's:
 nothing here decides a threshold.
 """
 
@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
-from civiqhub_selene.ordinal.verdicts import VerdictRule, VerdictTriangle
+from civiqhub_selene.ordinal.verdicts import Agora, VerdictRule
 
 __all__ = ["MAX_DRAWS", "RENAMED", "SETTING_DOCS", "ServerConfig", "VerdictSettings"]
 
@@ -23,7 +23,7 @@ MAX_DRAWS = 5000
 """The most posterior draws one call may ask for, to bound the time of a call."""
 
 _ENGINE_RULE = VerdictRule()
-_ENGINE = VerdictTriangle()
+_ENGINE = Agora()
 
 SETTING_DOCS: dict[str, dict[str, Any]] = {
     "debate_threshold": {
@@ -48,7 +48,7 @@ SETTING_DOCS: dict[str, dict[str, Any]] = {
         "lower it to call a side for more items.",
     },
     "min_votes": {
-        "engine": "VerdictTriangle.min_votes",
+        "engine": "Agora.min_votes",
         "notation": "n_min",
         "default": _ENGINE.min_votes,
         "range": [0, None],
@@ -58,7 +58,7 @@ SETTING_DOCS: dict[str, dict[str, Any]] = {
         "that has at least one vote.",
     },
     "certainty_threshold": {
-        "engine": "VerdictTriangle.certainty",
+        "engine": "Agora.certainty",
         "notation": "p_min",
         "default": _ENGINE.certainty,
         "range": [0.0, 1.0],
@@ -68,7 +68,7 @@ SETTING_DOCS: dict[str, dict[str, Any]] = {
         "items, with more risk that a few more votes would change their verdict.",
     },
     "posterior_draws": {
-        "engine": "VerdictTriangle.draws",
+        "engine": "Agora.draws",
         "notation": "draws",
         "default": _ENGINE.draws,
         "range": [1, MAX_DRAWS],
@@ -139,9 +139,9 @@ class VerdictSettings:
             raise ValueError(f"posterior_draws is between 1 and {MAX_DRAWS}, got {draws}")
         return settings
 
-    def estimator(self, kept_samples: int = 0) -> VerdictTriangle:
+    def estimator(self, kept_samples: int = 0) -> Agora:
         """The engine estimator of these settings."""
-        return VerdictTriangle(
+        return Agora(
             rule=VerdictRule(
                 debate_threshold=float(self.debate_threshold),
                 neutral_band=float(self.neutral_band),

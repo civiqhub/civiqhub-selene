@@ -1,25 +1,27 @@
-# Le triangle des verdicts
+# L’Agora
 
-A consultation asks many people what they think of many proposals. For each proposal, a group that has to decide needs three answers: **does the group agree**, and if it does, for or against; **if it does not**, how deep the split is; and **how sure** these answers are with the votes at hand. The triangle of verdicts gives the three at once, as one point per proposal.
+*AGORA: Agora Gathers Opinions to Rule on Amendments.* The name is a recursive acronym: the Agora gathers the opinions of a group on each proposal and reads, under a rule the group chose ({py:class}`~civiqhub_selene.ordinal.VerdictRule`), whether to adopt, reject or debate it.
+
+A consultation asks many people what they think of many proposals. For each proposal, a group that has to decide needs three answers: **does the group agree**, and if it does, for or against; **if it does not**, how deep the split is; and **how sure** these answers are with the votes at hand. The Agora gives the three at once, as one point per proposal.
 
 It serves two purposes:
 
 - **Deciding together.** The proposals fall into three piles: *to adopt*, *to reject*, and *to debate*. A group that has little time spends it where the votes say it is divided, and does not reopen what it already agrees on.
-- **Seeing itself.** The triangle shows a group where it agrees, where it is split, and what it does not know yet, without exposing anyone: it reads the counts of votes of each proposal, never who voted what.
+- **Seeing itself.** The Agora shows a group where it agrees, where it is split, and what it does not know yet, without exposing anyone: it reads the counts of votes of each proposal, never who voted what.
 
 A verdict is a reading of the votes, not a decision: the engine sorts, the group decides. Every number on this page is computed by the engine, on synthetic votes.
 
 ```{raw} html
 <figure class="selene-figure selene-figure--narrow">
-  <img class="only-light" src="../_static/verdicts/triangle-light.svg" alt="A triangle standing on its base. To debate at the top, to reject at the bottom left, to adopt at the bottom right. Twelve proposals are placed in it: three high up in the debate region, two on the left in the reject region, three on the right in the adopt region, one in the middle of the base, and three drawn as dashed circles because their verdict is uncertain.">
-  <img class="only-dark" src="../_static/verdicts/triangle-dark.svg" alt="A triangle standing on its base. To debate at the top, to reject at the bottom left, to adopt at the bottom right. Twelve proposals are placed in it: three high up in the debate region, two on the left in the reject region, three on the right in the adopt region, one in the middle of the base, and three drawn as dashed circles because their verdict is uncertain.">
-  <figcaption>Twelve proposals of a synthetic consultation, placed by <code>VerdictTriangle</code> with its default settings. The tinted regions are the verdicts of the default rule; a dashed circle is a proposal whose verdict is not sure enough to be called.</figcaption>
+  <img class="only-light" src="../_static/agora/agora-light.svg" alt="A triangle standing on its base. To debate at the top, to reject at the bottom left, to adopt at the bottom right. Twelve proposals are placed in it: three high up in the debate region, two on the left in the reject region, three on the right in the adopt region, one in the middle of the base, and three drawn as dashed circles because their verdict is uncertain.">
+  <img class="only-dark" src="../_static/agora/agora-dark.svg" alt="A triangle standing on its base. To debate at the top, to reject at the bottom left, to adopt at the bottom right. Twelve proposals are placed in it: three high up in the debate region, two on the left in the reject region, three on the right in the adopt region, one in the middle of the base, and three drawn as dashed circles because their verdict is uncertain.">
+  <figcaption>Twelve proposals of a synthetic consultation, placed by <code>Agora</code> with its default settings. The tinted regions are the verdicts of the default rule; a dashed circle is a proposal whose verdict is not sure enough to be called.</figcaption>
 </figure>
 ```
 
-## Read the triangle
+## Read the Agora
 
-Each proposal gets three weights that sum to one: *reject*, *debate* and *adopt*. They place it in a triangle that stands on its base.
+Each proposal gets three weights that sum to one: *reject*, *debate* and *adopt*. They place it in the Agora, a triangle that stands on its base.
 
 - **The height is the dissensus.** A proposal at the top splits the group into two equal camps at the ends of the scale. A proposal on the base has a consensus.
 - **The base is the agreement scale.** Along the base, from left to right, sit the five unanimities, from everyone at $-2$ (strongly disagree) to everyone at $+2$ (strongly agree). The left corner is *to reject*, the right corner *to adopt*.
@@ -27,20 +29,20 @@ Each proposal gets three weights that sum to one: *reject*, *debate* and *adopt*
 
 ```{raw} html
 <figure class="selene-figure">
-  <img class="only-light" src="../_static/verdicts/gallery-light.svg" alt="Six histograms of votes on the scale from -2 to +2, each with its place in a small triangle. Everyone for: bottom right corner, adopt. Leaning for: right side, low, adopt. Everyone against: bottom left corner, reject. Two camps at -2 and +2: the top, debate. Spread out evenly: high in the middle, debate. Everyone neutral: middle of the base, indifferent.">
-  <img class="only-dark" src="../_static/verdicts/gallery-dark.svg" alt="Six histograms of votes on the scale from -2 to +2, each with its place in a small triangle. Everyone for: bottom right corner, adopt. Leaning for: right side, low, adopt. Everyone against: bottom left corner, reject. Two camps at -2 and +2: the top, debate. Spread out evenly: high in the middle, debate. Everyone neutral: middle of the base, indifferent.">
+  <img class="only-light" src="../_static/agora/gallery-light.svg" alt="Six histograms of votes on the scale from -2 to +2, each with its place in a small triangle. Everyone for: bottom right corner, adopt. Leaning for: right side, low, adopt. Everyone against: bottom left corner, reject. Two camps at -2 and +2: the top, debate. Spread out evenly: high in the middle, debate. Everyone neutral: middle of the base, indifferent.">
+  <img class="only-dark" src="../_static/agora/gallery-dark.svg" alt="Six histograms of votes on the scale from -2 to +2, each with its place in a small triangle. Everyone for: bottom right corner, adopt. Leaning for: right side, low, adopt. Everyone against: bottom left corner, reject. Two camps at -2 and +2: the top, debate. Spread out evenly: high in the middle, debate. Everyone neutral: middle of the base, indifferent.">
   <figcaption>Six histograms of votes and the place <code>place</code> gives each of them. The verdict under each triangle is the one of the default rule.</figcaption>
 </figure>
 ```
 
-The height comes from a measure of ordinal dispersion, Leik's: [Mesurer le dissensus](dissensus.md) says why this one, and what the other candidates would have done.
+The height comes from Leik's ordinal transport metric, the share of the scale the votes would have to travel to agree: [Mesurer le dissensus](dissensus.md) says why this one, and what the other candidates would have done.
 
 ## Place the proposals of a consultation
 
-{py:class}`~civiqhub_selene.ordinal.Histograms` holds the counts of votes of each proposal, named by an identifier. {py:class}`~civiqhub_selene.ordinal.VerdictTriangle` places each one, reads its verdict and says how sure that verdict is. The tests of the repository run every Python block of this page and compare what it prints with the output shown.
+{py:class}`~civiqhub_selene.ordinal.Histograms` holds the counts of votes of each proposal, named by an identifier. {py:class}`~civiqhub_selene.ordinal.Agora` places each one, reads its verdict and says how sure that verdict is. The tests of the repository run every Python block of this page and compare what it prints with the output shown.
 
 ```python
-from civiqhub_selene.ordinal import Histograms, VerdictTriangle, VoteCounts
+from civiqhub_selene.ordinal import Histograms, Agora, VoteCounts
 
 consultation = Histograms(
     [
@@ -52,7 +54,7 @@ consultation = Histograms(
         VoteCounts((2, 1, 3, 2, 1), name="bus fares"),
     ]
 )
-result = VerdictTriangle(min_votes=10).estimate(consultation, seed=20261203)
+result = Agora(min_votes=10).estimate(consultation, seed=20261203)
 print(result.value)
 for item in result.value.items:
     reject, debate, adopt = (float(w) for w in item.weights.as_tuple())
@@ -64,7 +66,7 @@ for item in result.value.items:
 ```
 
 ```text
-TriangleVerdicts(6 items: debate 1, adopt 1, reject 1, indifferent 1, uncertain 1, waiting 1)
+AgoraVerdicts(6 items: debate 1, adopt 1, reject 1, indifferent 1, uncertain 1, waiting 1)
 bike lanes    80 votes  reject 0.00  debate 0.12  adopt 0.88  adopt       certainty 100%  -> adopt
 parking fee   75 votes  reject 0.82  debate 0.18  adopt 0.00  reject      certainty 99%  -> reject
 tower block   80 votes  reject 0.16  debate 0.75  adopt 0.09  debate      certainty 100%  -> debate
@@ -97,7 +99,7 @@ flowchart LR
   certainty --> call
 ```
 
-The position is exact: the weights are fractions computed from the counts, with no randomness. Only the certainty is drawn, from a generator seeded by the seed of the computation and the name of the proposal, so that the same votes always give the same result. [The ordinal family](../model/ordinal.md#the-triangle-of-verdicts) writes every step as a formula and cites the code that computes it.
+The position is exact: the weights are fractions computed from the counts, with no randomness. Only the certainty is drawn, from a generator seeded by the seed of the computation and the name of the proposal, so that the same votes always give the same result. [The ordinal family](../model/ordinal.md#the-agora) writes every step as a formula and cites the code that computes it.
 
 ## What exists and what is to come
 
@@ -111,9 +113,9 @@ As of the development branch (`develop`), contract 1.4.0 of the service:
 | Scales | Any scale of $K \geq 2$ ordered levels, with {py:class}`~civiqhub_selene.ordinal.LevelCounts` | — |
 | Service | The kind `regime.histogram` of the [service](../service.md#the-kind-regimehistogram), on histograms only | — |
 | Other measures | Leik's dispersion only | Gini and the variance appear in [Mesurer le dissensus](dissensus.md) as comparisons; no function of the engine computes them |
-| Over time | One snapshot of the votes | How a proposal moves in the triangle as votes arrive |
+| Over time | One snapshot of the votes | How a proposal moves in the Agora as votes arrive |
 
-## What the triangle does not say
+## What the Agora does not say
 
 - **It reads histograms only.** Two groups that split the same way on a proposal give the same point, whoever they are. Who agrees with whom across proposals is the subject of [co-clustering](../model/index.md).
 - **It knows no individual.** A proposal is its counts of votes; the result holds no voter and no individual vote.

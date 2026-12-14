@@ -38,7 +38,7 @@ from civiqhub_selene.blocks import (
 )
 from civiqhub_selene.blocks.responses import Categorical, OrdinalProbit, Thresholds
 from civiqhub_selene.ordinal import LevelCounts, VoteCounts
-from civiqhub_selene.ordinal.verdicts import Histograms, VerdictRule, VerdictTriangle
+from civiqhub_selene.ordinal.verdicts import Agora, Histograms, VerdictRule
 from selene_contract import canonical_value
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -116,7 +116,7 @@ SURVEY_PLANTED_BLOCKS = (0, 0, 0, 0, 1, 1, 1, 1, 1)
 SURVEY_SEED = 20261126
 
 # Kind regime.histogram, payload schema 1: invented vote counts per score, from -2 to +2,
-# one item per call the triangle of verdicts can give. With min_votes 5, the item of
+# one item per call the Agora can give. With min_votes 5, the item of
 # three votes waits, as does the item without a vote.
 REGIME_KIND = "regime.histogram"
 REGIME_RESULT_SCHEMA = "selene.regime.histogram.result/1"
@@ -603,7 +603,7 @@ def regime_estimate(submission: dict[str, Any]) -> Any:
     """Compute a submission of ``regime.histogram`` locally, by calling the engine directly."""
     payload = normalised(submission)["payload"]
     parameters = payload["parameters"]
-    estimator = VerdictTriangle(
+    estimator = Agora(
         rule=VerdictRule(
             debate_threshold=parameters["debate_threshold"],
             neutral_band=parameters["neutral_band"],

@@ -1,4 +1,4 @@
-# MCP server of the SELENE engine: it gives any agent the verdicts of the triangle and the
+# MCP server of the SELENE engine: it gives any agent the verdicts of the Agora and the
 # settings behind them, computed by the engine of the same commit. It is packaged into its
 # own image only: "Private :: Do Not Upload" makes PyPI reject it.
 
@@ -9,7 +9,7 @@ build-backend = "hatchling.build"
 [project]
 name = "selene-mcp"
 version = "0.1.0.dev0"
-description = "MCP server of the SELENE engine: read-only verdicts of the triangle, on aggregates only."
+description = "MCP server of the SELENE engine: read-only verdicts of the Agora, on aggregates only."
 requires-python = ">=3.11"
 license = "Apache-2.0"
 authors = [{ name = "CiviqHub SAS", email = "contact@civiqhub.com" }]

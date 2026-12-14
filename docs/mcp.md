@@ -1,6 +1,6 @@
 # Serveur MCP
 
-`selene-mcp`, under `services/mcp` in the repository, is an [MCP](https://modelcontextprotocol.io) server of the engine. It gives an agent the triangle of verdicts of a set of items (reject, debate, adopt), each verdict with its certainty, and the settings behind it, computed in process by `civiqhub_selene` of the same commit. This page says how to run it, configure it and connect an agent to it.
+`selene-mcp`, under `services/mcp` in the repository, is an [MCP](https://modelcontextprotocol.io) server of the engine. It gives an agent the Agora of a set of items (reject, debate, adopt), each verdict with its certainty, and the settings behind it, computed in process by `civiqhub_selene` of the same commit. This page says how to run it, configure it and connect an agent to it.
 
 This page is versioned with the server: every change of the server, a tool, a setting, a variable or a default, updates it in the same pull request, and a test of `services/mcp/tests` fails when a tool, a setting or a `SELENE_MCP_*` variable of the code is missing here.
 
@@ -111,9 +111,9 @@ Every tool that computes takes these settings, all optional; their defaults are 
 | --- | --- | --- | --- | --- | --- |
 | `debate_threshold` | τ | `VerdictRule.debate_threshold` | 0.40 | an item is *to debate* when its debate weight reaches it | fewer items to debate: raise it |
 | `neutral_band` | δ | `VerdictRule.neutral_band` | 0.15 | below `debate_threshold`, *indifferent* when the polarity, adopt minus reject, is within it | more items adopted or rejected: lower it |
-| `min_votes` | n_min | `VerdictTriangle.min_votes` | 0 | with fewer votes, the call is *waiting* | items with few votes held back: raise it |
-| `certainty_threshold` | p_min | `VerdictTriangle.certainty` | 0.80 | share of the posterior draws that must give the verdict; below it, the call is *uncertain* | more caution: raise it |
-| `posterior_draws` | draws | `VerdictTriangle.draws` | 400 | number of posterior draws, 1 to 5000 | more precise certainties: raise it, slower |
+| `min_votes` | n_min | `Agora.min_votes` | 0 | with fewer votes, the call is *waiting* | items with few votes held back: raise it |
+| `certainty_threshold` | p_min | `Agora.certainty` | 0.80 | share of the posterior draws that must give the verdict; below it, the call is *uncertain* | more caution: raise it |
+| `posterior_draws` | draws | `Agora.draws` | 400 | number of posterior draws, 1 to 5000 | more precise certainties: raise it, slower |
 | `random_seed` | seed | `seed` of `estimate` | 0 | seed of the draws; the same seed gives the same answer | a check that chance does not matter: change it |
 
 ## Connect an agent

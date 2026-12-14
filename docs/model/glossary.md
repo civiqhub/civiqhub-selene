@@ -32,4 +32,4 @@ The engine uses one word for each thing, the same in the code, the reference of 
 
 ## Words without an entry
 
-The triangle of verdicts of the ordinal family is described in [the ordinal family](ordinal.md#the-triangle-of-verdicts).
+The Agora of the ordinal family is described in [the ordinal family](ordinal.md#the-agora).

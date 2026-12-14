@@ -1,7 +1,7 @@
 # selene-mcp
 
 An [MCP](https://modelcontextprotocol.io) server of the SELENE engine. It gives any agent
-the triangle of verdicts (reject, debate, adopt) of a set of items, and the settings
+The Agora (reject, debate, adopt) of a set of items, and the settings
 behind each verdict, computed in process by `civiqhub_selene` of the same commit.
 
 - **Read only.** No tool writes anything.
@@ -37,9 +37,9 @@ Settings, optional on every call (the defaults are the engine's); explicit names
 |---|---|---|---|
 | `debate_threshold` (τ) | `VerdictRule.debate_threshold` | 0.40 | an item is `debate` when its debate weight reaches it; raise it for fewer debates |
 | `neutral_band` (δ) | `VerdictRule.neutral_band` | 0.15 | below `debate_threshold`, `indifferent` when \|adopt - reject\| is within it |
-| `min_votes` | `VerdictTriangle.min_votes` | 0 | fewer votes: `waiting` |
-| `certainty_threshold` | `VerdictTriangle.certainty` | 0.80 | share of posterior draws that must agree; below: `uncertain` |
-| `posterior_draws` | `VerdictTriangle.draws` | 400 | posterior draws (at most 5000) |
+| `min_votes` | `Agora.min_votes` | 0 | fewer votes: `waiting` |
+| `certainty_threshold` | `Agora.certainty` | 0.80 | share of posterior draws that must agree; below: `uncertain` |
+| `posterior_draws` | `Agora.draws` | 400 | posterior draws (at most 5000) |
 | `random_seed` | `Estimator.estimate(seed=)` | 0 | seed of the draws |
 
 ## Data

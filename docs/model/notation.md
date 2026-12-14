@@ -137,4 +137,4 @@ The pages that define these quantities give their formulas and the lines of the 
 | $w_{\mathrm{r}}$, $w_{\mathrm{d}}$, $w_{\mathrm{a}}$ | The weights of reject, debate and adopt of one item, which sum to one | {py:class}`~civiqhub_selene.ordinal.verdicts.VerdictWeights` |
 | $\tau_{\mathrm{v}}$ | The debate threshold of a verdict | {py:attr}`~civiqhub_selene.ordinal.VerdictRule.debate_threshold` |
 | $\delta_{\mathrm{v}}$ | The neutral band of a verdict | {py:attr}`~civiqhub_selene.ordinal.VerdictRule.neutral_band` |
-| $\gamma_{\mathrm{v}}$ | The certainty from which a verdict is called | {py:attr}`~civiqhub_selene.ordinal.VerdictTriangle.certainty` |
+| $\gamma_{\mathrm{v}}$ | The certainty from which a verdict is called | {py:attr}`~civiqhub_selene.ordinal.Agora.certainty` |

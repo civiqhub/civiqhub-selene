@@ -2,13 +2,13 @@
 
 SELENE is the open-source scientific engine of [CiviqHub](https://civiqhub.com) for analysing collective deliberation. `civiqhub-selene` is its Python library: deterministic computations on explicit inputs, with no network access and no dependency on CiviqHub services.
 
-Its first use is to help a group **decide together** and **see itself**. For each proposal of a consultation, the [triangle of verdicts](verdicts/index.md) answers three questions from the counts of votes alone: does the group agree, for or against; if it is divided, how deeply; and how sure that reading is with the votes at hand.
+Its first use is to help a group **decide together** and **see itself**. For each proposal of a consultation, the [Agora](agora/index.md) answers three questions from the counts of votes alone: does the group agree, for or against; if it is divided, how deeply; and how sure that reading is with the votes at hand.
 
 ```{raw} html
 <figure class="selene-figure selene-figure--narrow">
-  <img class="only-light" src="_static/verdicts/triangle-light.svg" alt="A triangle standing on its base, with to debate at the top, to reject at the bottom left and to adopt at the bottom right. Twelve proposals are placed in it, coloured by their verdict; three uncertain ones are dashed circles.">
-  <img class="only-dark" src="_static/verdicts/triangle-dark.svg" alt="A triangle standing on its base, with to debate at the top, to reject at the bottom left and to adopt at the bottom right. Twelve proposals are placed in it, coloured by their verdict; three uncertain ones are dashed circles.">
-  <figcaption>The triangle of verdicts: twelve proposals of a synthetic consultation, placed and called by the engine.</figcaption>
+  <img class="only-light" src="_static/agora/agora-light.svg" alt="A triangle standing on its base, with to debate at the top, to reject at the bottom left and to adopt at the bottom right. Twelve proposals are placed in it, coloured by their verdict; three uncertain ones are dashed circles.">
+  <img class="only-dark" src="_static/agora/agora-dark.svg" alt="A triangle standing on its base, with to debate at the top, to reject at the bottom left and to adopt at the bottom right. Twelve proposals are placed in it, coloured by their verdict; three uncertain ones are dashed circles.">
+  <figcaption>the Agora: twelve proposals of a synthetic consultation, placed and called by the engine.</figcaption>
 </figure>
 ```
 
@@ -18,7 +18,7 @@ A result describes a group and decides nothing. Every result carries its value o
 
 | Part | Holds | Needs |
 | --- | --- | --- |
-| [`civiqhub_selene.ordinal`](reference/civiqhub_selene.ordinal.md) | The ordinal reading of the votes on each item: its counts, Leik's dissensus, and the [triangle of verdicts](verdicts/index.md) with the certainty of each verdict | The standard library |
+| [`civiqhub_selene.ordinal`](reference/civiqhub_selene.ordinal.md) | The ordinal reading of the votes on each item: its counts, Leik's dissensus, and the [Agora](agora/index.md) with the certainty of each verdict | The standard library |
 | [`civiqhub_selene.blocks`](reference/civiqhub_selene.blocks.md) | [Co-clustering](model/index.md): groups of voters and blocks of items that vote alike, with one group per voter or mixed memberships, from a random or a spectral start | NumPy, behind the `blocks` extra |
 | [`civiqhub_selene.viz`](reference/civiqhub_selene.viz.md) | Co-clustering results as NetworkX graphs, and their figures | NetworkX and Matplotlib, behind the `viz` extra |
 | [`civiqhub_selene`](reference/civiqhub_selene.md) | The contract every method shares: errors, results with their provenance, the base class of estimators, the registry, the contract kit | The standard library |
@@ -27,17 +27,17 @@ A result describes a group and decides nothing. Every result carries its value o
 
 ```{raw} html
 <div class="civiqhub-cards">
-  <a class="civiqhub-card" href="verdicts/index.html">
+  <a class="civiqhub-card" href="agora/index.html">
     <div class="civiqhub-card-banner">
       <img class="only-light" src="_static/civiqhub-logo-light.svg" alt="" width="152" height="41">
       <img class="only-dark" src="_static/civiqhub-logo-dark.svg" alt="" width="152" height="41">
     </div>
     <div class="civiqhub-card-body">
-      <span class="civiqhub-card-title">Le triangle des verdicts</span>
+      <span class="civiqhub-card-title">L’Agora</span>
       <p>Placez chaque proposition entre adopter, rejeter et débattre, avec la certitude de son verdict.</p>
     </div>
   </a>
-  <a class="civiqhub-card" href="verdicts/dissensus.html">
+  <a class="civiqhub-card" href="agora/dissensus.html">
     <div class="civiqhub-card-banner">
       <img class="only-light" src="_static/civiqhub-logo-light.svg" alt="" width="152" height="41">
       <img class="only-dark" src="_static/civiqhub-logo-dark.svg" alt="" width="152" height="41">
@@ -64,7 +64,7 @@ A result describes a group and decides nothing. Every result carries its value o
     </div>
     <div class="civiqhub-card-body">
       <span class="civiqhub-card-title">Service de calcul</span>
-      <p>Comment le service exécute le triangle et le co-clustering pour un backend.</p>
+      <p>Comment le service exécute l’Agora et le co-clustering pour un backend.</p>
     </div>
   </a>
   <a class="civiqhub-card" href="model/index.html">
@@ -96,7 +96,7 @@ A result describes a group and decides nothing. Every result carries its value o
 
 Accueil <self>
 Premiers pas <getting-started>
-Le triangle des verdicts <verdicts/index>
+L’Agora <agora/index>
 Service de calcul <service>
 Serveur MCP <mcp>
 ```

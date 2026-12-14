@@ -1,13 +1,13 @@
 # Copyright 2026 CiviqHub SAS
 # SPDX-License-Identifier: Apache-2.0
 
-"""Adapters of ``regime.histogram``, payload schemas 1 and 2, to ``VerdictTriangle``.
+"""Adapters of ``regime.histogram``, payload schemas 1 and 2, to ``Agora``.
 
 The submission holds, for each item at one revision, its votes counted per score from
 -2 to +2: no voter and no individual vote. The server side checks and normalises it
 without the engine. The computation side maps each item to ``VoteCounts`` named
 ``<id>/<revision>`` (``/`` is not a character of an opaque identifier, so the names are
-unique when the identifiers are), calls ``VerdictTriangle.estimate`` and maps its value
+unique when the identifiers are), calls ``Agora.estimate`` and maps its value
 to ``selene.regime.histogram.result/1``:
 
 - the items keep the order of the submission;
@@ -73,7 +73,7 @@ def engine_name(item: Mapping[str, Any]) -> str:
 
 
 class RegimeHistogramV1:
-    """``regime.histogram``, schema 1: the triangle of verdicts of each item."""
+    """``regime.histogram``, schema 1: The Agora of each item."""
 
     kind = "regime.histogram"
     schema_version = 1
@@ -130,9 +130,9 @@ class RegimeHistogramV1:
     # Computation side: imports the engine ------------------------------------------------
 
     def _estimator(self, parameters: Mapping[str, Any]) -> Any:
-        from civiqhub_selene.ordinal.verdicts import VerdictRule, VerdictTriangle
+        from civiqhub_selene.ordinal.verdicts import Agora, VerdictRule
 
-        return VerdictTriangle(
+        return Agora(
             rule=VerdictRule(
                 debate_threshold=parameters["debate_threshold"],
                 neutral_band=parameters["neutral_band"],
@@ -153,13 +153,13 @@ class RegimeHistogramV1:
         )
 
     def compute(self, payload: Mapping[str, Any]) -> dict[str, Any]:
-        """Run ``VerdictTriangle`` and return ``selene.regime.histogram.result/1``."""
+        """Run ``Agora`` and return ``selene.regime.histogram.result/1``."""
         estimator = self._estimator(payload["parameters"])
         result = estimator.estimate(self.histograms_of(payload), seed=payload["seed"])
         return self.result_document(result, payload)
 
     def result_document(self, result: Any, payload: Mapping[str, Any]) -> dict[str, Any]:
-        """Map the engine ``Result`` of ``TriangleVerdicts`` to the contract result."""
+        """Map the engine ``Result`` of ``AgoraVerdicts`` to the contract result."""
         engine = result.to_dict()
         if engine.get("schema") != "civiqhub_selene.result/0":
             raise ValueError(f"unknown engine result schema {engine.get('schema')!r}")
@@ -212,14 +212,14 @@ class RegimeHistogramV1:
 
     def describe(self) -> dict[str, Any]:
         """Return the engine method behind this adapter."""
-        from civiqhub_selene.ordinal.verdicts import VerdictTriangle
+        from civiqhub_selene.ordinal.verdicts import Agora
 
-        method = VerdictTriangle.method()
+        method = Agora.method()
         return {"name": method.name, "version": method.version}
 
 
 class RegimeHistogramV2(RegimeHistogramV1):
-    """``regime.histogram``, schema 2: the triangle of verdicts, each item on its scale.
+    """``regime.histogram``, schema 2: The Agora, each item on its scale.
 
     The server refuses, as ``invalid_request``: two scales with the same identifier or
     the same scores (they would be one scale), an item whose scale is not declared, a

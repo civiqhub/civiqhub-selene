@@ -20,7 +20,7 @@ from selene_mcp.datasets import Dataset
 __all__ = ["build_server"]
 
 INSTRUCTIONS = """\
-SELENE places each item of a vote (a proposal, a measure) in a triangle of verdicts:
+SELENE places each item of a vote (a proposal, a measure) in a Agora:
 reject, debate, adopt, from its votes counted per level of an ordered scale. Every number
 comes from the open-source engine civiqhub-selene; cite the engine version, the settings and
 the dataset fingerprint that each answer carries. Start with describe_pipeline, then
@@ -120,7 +120,7 @@ def build_server(datasets: dict[str, Dataset]) -> MCPServer:
 
     @server.tool(annotations=_READ_ONLY)
     def describe_pipeline() -> dict[str, Any]:
-        """Explain what SELENE computes: the triangle, the verdicts, each setting and default."""
+        """Explain what SELENE computes: the Agora, the verdicts, each setting and default."""
         return tools.describe_pipeline()
 
     @server.tool(annotations=_READ_ONLY)
@@ -220,7 +220,7 @@ def build_server(datasets: dict[str, Dataset]) -> MCPServer:
         posterior_draws: PosteriorDraws = None,
         random_seed: RandomSeed = None,
     ) -> dict[str, Any]:
-        """Place counts you provide in the triangle and return their verdicts.
+        """Place counts you provide in the Agora and return their verdicts.
 
         Counts only: never send a voter.
         """

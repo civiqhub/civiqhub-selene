@@ -1,14 +1,16 @@
 # Copyright 2026 CiviqHub SAS
 # SPDX-License-Identifier: Apache-2.0
 
-"""The triangle of verdicts: where the votes on one item stand. Standard library only.
+"""The Agora: where the votes on one item stand. Standard library only.
+
+AGORA is a recursive acronym: *Agora Gathers Opinions to Rule on Amendments*.
 
 Each item gets three weights that sum to one: *reject*, *debate* and *adopt*. They come
-from the Leik dispersion of its vote counts, averaged over the ``K - 1`` thresholds of a
-scale of ``K`` ordered levels (four on the five-score agreement scale), then straightened
-so that every point of the triangle can be reached. A rule of
-two thresholds reads a verdict from the weights; the posterior of the counts says how
-sure that verdict is.
+from the Leik dispersion of its vote counts (Leik's ordinal transport metric), averaged
+over the ``K - 1`` thresholds of a scale of ``K`` ordered levels (four on the five-score
+agreement scale), then straightened so that every point of the triangle can be reached.
+A rule of two thresholds reads a verdict from the weights; the posterior of the counts
+says how sure that verdict is.
 
 The weights of an item are exact fractions. The posterior draws are floats, from a
 generator seeded by the seed of the computation and the name of the item.
@@ -30,12 +32,12 @@ __all__ = [
     "INDETERMINATE",
     "MIN_LEVELS",
     "VERDICTS",
+    "Agora",
+    "AgoraVerdicts",
     "Histograms",
     "ItemVerdict",
     "LevelCounts",
-    "TriangleVerdicts",
     "VerdictRule",
-    "VerdictTriangle",
     "VerdictWeights",
     "leik_dispersion",
     "leik_weights",
@@ -166,7 +168,7 @@ class LevelCounts(Displayable):
 
 @dataclass(frozen=True)
 class VerdictWeights(Generic[NumberT]):
-    """Three weights that sum to one: the position of an item in the triangle.
+    """Three weights that sum to one: the position of an item in the Agora.
 
     Attributes:
         reject: Weight of the consensus against the item.
@@ -195,7 +197,7 @@ def _above(cumulative: Sequence[NumberT]) -> list[NumberT]:
 def _check_votes(votes: VoteCounts | LevelCounts) -> VoteCounts | LevelCounts:
     if not isinstance(votes, (VoteCounts, LevelCounts)):
         raise InvalidInputError(
-            f"the triangle reads VoteCounts or LevelCounts, got {type(votes).__name__}"
+            f"the Agora reads VoteCounts or LevelCounts, got {type(votes).__name__}"
         )
     return votes
 
@@ -217,7 +219,10 @@ def mean_position(votes: VoteCounts | LevelCounts) -> Fraction:
 
 
 def leik_dispersion(votes: VoteCounts | LevelCounts) -> Fraction:
-    """Leik's ordinal dispersion, from 0 (a unanimity) to 1 (two equal opposite camps)::
+    """Leik's ordinal dispersion, from 0 (a unanimity) to 1 (two equal opposite camps).
+
+    It is Leik's ordinal transport metric: ``(K - 1) / 2`` times ``d`` is the least
+    number of steps, per vote, that brings every vote to one level (the median)::
 
         d = (2 min(a[1], 1 - a[1]) + ... + 2 min(a[K-1], 1 - a[K-1])) / (K - 1)
 
@@ -462,7 +467,7 @@ class ItemVerdict:
 
 
 @dataclass(frozen=True, repr=False)
-class TriangleVerdicts(Displayable):
+class AgoraVerdicts(Displayable):
     """The verdicts of every item of a dataset, in the order of the input."""
 
     items: tuple[ItemVerdict, ...]
@@ -476,12 +481,12 @@ class TriangleVerdicts(Displayable):
 
     def _describe(self) -> list[str]:
         tally = ", ".join(f"{call} {count}" for call, count in self.counts().items() if count)
-        return [f"TriangleVerdicts({len(self.items)} items: {tally})"]
+        return [f"AgoraVerdicts({len(self.items)} items: {tally})"]
 
 
 @dataclass(frozen=True, kw_only=True)
-class VerdictTriangle(Estimator[Histograms, TriangleVerdicts]):
-    """Place every item in the triangle of verdicts and say how sure each verdict is.
+class Agora(Estimator[Histograms, AgoraVerdicts]):
+    """Place every item in the Agora and say how sure each verdict is.
 
     The position is :func:`~civiqhub_selene.ordinal.verdicts.place`. The certainty is the share of
     ``draws`` positions of the posterior
@@ -497,7 +502,7 @@ class VerdictTriangle(Estimator[Histograms, TriangleVerdicts]):
         kept_samples: How many of them each item returns, rounded to three decimals.
     """
 
-    name: ClassVar[str] = "verdict_triangle"
+    name: ClassVar[str] = "agora"
     version: ClassVar[str] = "0.1.0"
     reference: ClassVar[str] = (
         "Leik, R. K. (1966). A measure of ordinal consensus. "
@@ -558,5 +563,5 @@ class VerdictTriangle(Estimator[Histograms, TriangleVerdicts]):
             votes.name, votes.total, weights, verdict, certainty, probabilities, call, samples
         )
 
-    def _compute(self, data: Histograms, *, seed: int, computation: str) -> TriangleVerdicts:
-        return TriangleVerdicts(tuple(self._item(votes, seed) for votes in data.items))
+    def _compute(self, data: Histograms, *, seed: int, computation: str) -> AgoraVerdicts:
+        return AgoraVerdicts(tuple(self._item(votes, seed) for votes in data.items))

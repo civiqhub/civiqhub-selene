@@ -2,12 +2,12 @@
   "description": "TEST ONLY. Synthetic reference computed locally with the engine. A service computation of the same submission with the same engine wheel reproduces it: identical partitions, numbers within the tolerance.",
   "content_fingerprint": "sha256:26dfd1d05547b7ac099893b5bfaca492b1c1048f73c7439d7da0aa9b80ee95b9",
   "method": {
-    "name": "verdict_triangle",
+    "name": "agora",
     "version": "0.1.0",
     "reference": "Leik, R. K. (1966). A measure of ordinal consensus. Pacific Sociological Review, 9(2), 85-90."
   },
   "input_fingerprint": "8a4260e37ff131b9",
-  "computation": "171ade1e6c0c3676",
+  "computation": "9fafa995c680dc7d",
   "available": true,
   "tolerance": {
     "relative": 1e-06,

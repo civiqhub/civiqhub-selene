@@ -266,7 +266,7 @@ class HistogramItem(_Model):
 
 
 class RegimeHistogramV1Parameters(_Model):
-    """Settings of the triangle of verdicts; the defaults are the engine defaults."""
+    """Settings of the Agora; the defaults are the engine defaults."""
 
     debate_threshold: Probability = 0.40
     neutral_band: Probability = 0.15

@@ -54,8 +54,8 @@ Govaert, G. and Nadif, M. (2003). Clustering with block mixture models. *Pattern
 
 Leik, R. K. (1966). A measure of ordinal consensus. *Pacific Sociological Review*, 9(2), 85–90.
 
-- Code: `leik_dispersion` and `leik_weights` of `civiqhub_selene.ordinal.verdicts`, and the reference of `VerdictTriangle`.
-- Pages: [The ordinal family](ordinal.md#the-triangle-of-verdicts).
+- Code: `leik_dispersion` and `leik_weights` of `civiqhub_selene.ordinal.verdicts`, and the reference of `Agora`.
+- Pages: [The ordinal family](ordinal.md#the-agora).
 
 ### Pfeffermann (1993)
 
