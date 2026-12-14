@@ -293,3 +293,17 @@ larger ratio. The frozen regression was therefore mis-specified for this questio
 statement 3b predicts on the stream is the bound on the plateau and the contraction of
 the state, which the coupled transient measures. The verdict of P2b stays as the frozen
 rule gives it.
+
+Once E4 had been read (P3 refuted: without drift, γ_min = 0.2 lowers e by 0.0042 ± 0.0017
+against none, paired by seed), the report also lists, for P3, the best γ_min per drift,
+the paired differences the rule reads, each failed control of the polish (all five at
+share 1.0, seed 0, 204 h, on a batch already flagged and left out of e), and the two
+measures of the error to the truth that PREDICTIONS.md names as exploratory: the TV of
+the memberships to the truth at 216 h and the prequential regret per batch from 132 h.
+The verdict is unchanged. Reading, by no rule: e moves by less than 5 % across γ_min at
+every drift, and so do both errors to the truth. The scalar model behind P3 integrates
+observations with the gain γ; A3 integrates E steps, and each visit of a member re-reads
+every cell of that member, its oldest votes included. The floor therefore forgets old E
+steps, made under older parameters (which is why it helps a little without drift), but
+not old votes, where the drift lives. Following a drift needs a weight on the cells that
+decays with their age, which no estimator of this protocol has.

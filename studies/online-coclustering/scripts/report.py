@@ -682,6 +682,8 @@ def report_e4(raw: Path) -> Record:
     out: Record = {}
     errors: Record = defaultdict(dict)
     truth_tv: Record = defaultdict(list)
+    members: Record = defaultdict(dict)
+    regret: Record = defaultdict(dict)
     runs_by_floor: Record = defaultdict(list)
     for job in _jobs(raw, "E4"):
         spec = _load(job / "job.json")
@@ -693,6 +695,19 @@ def report_e4(raw: Path) -> Record:
                 float(e.mean()) if e.size else float("nan")
             )
             truth_tv[(spec["share"], floor)].append(run["checkpoints"][-1]["tables_warm"])
+            # Exploratory (PREDICTIONS.md): the error to the truth, which carries the lag of
+            # the data themselves: memberships at the last checkpoint, prequential regret
+            # per batch over the drift.
+            members[(spec["share"], floor)][spec["seed"]] = run["checkpoints"][-1]["members_warm"]
+            regret[(spec["share"], floor)][spec["seed"]] = float(
+                np.mean(
+                    [
+                        b["score_truth"] - b["score"]
+                        for b in run["batches"]
+                        if b["time"] > STREAM_MIDDLE + 1e-9
+                    ]
+                )
+            )
             runs_by_floor[(spec["share"], floor)].append(run)
     if not errors:
         return out
@@ -741,6 +756,26 @@ def report_e4(raw: Path) -> Record:
     out["P3_checks"] = checks
     controls = _controls([run for runs in runs_by_floor.values() for run in runs])
     out["P3_controls"] = controls
+
+    def to_none(values: Record, share: float, floor: float) -> Record:
+        base, other = values[(share, floors[0])], values[(share, floor)]
+        mean, se, _ = _mean_se([other[s] - base[s] for s in base if s in other])
+        return {"mean": _mean_se(list(other.values()))[0], "minus_none": (mean, se)}
+
+    out["P3_truth_members"] = {
+        str(s): {str(f): to_none(members, s, f) for f in floors} for s in shares
+    }
+    out["P3_regret"] = {str(s): {str(f): to_none(regret, s, f) for f in floors} for s in shares}
+    # Read by no verdict: where the control of the polish fails, and whether the batch was
+    # already flagged (left out of e).
+    out["P3_controls_failed"] = [
+        {"share": share, "floor": floor, "time": p["time"], "e": p["e"]}
+        | {"e_full": p["e_full"], "gap": p["full_gap"], "flagged": bool(p["flagged"])}
+        for (share, floor), runs in sorted(runs_by_floor.items())
+        for run in runs
+        for p in run["setpoints"]
+        if p.get("full_gap", 0.0) > 0.2
+    ]
     zero_ok = (
         no_drift is not None
         and checks["delta0_none_minus_best"][0] <= 2 * checks["delta0_none_minus_best"][1]
@@ -867,6 +902,22 @@ def _readings(summary: Record) -> dict[str, str]:
             "the bound; the refutation bears on κ̂ from the regression of a norm on its lag, "
             "which measures how long the norm persists, not the contraction of the state "
             "(see the controls of P2b: coupled transient)"
+        )
+    e4 = summary.get("E4", {})
+    table = e4.get("P3_table", {})
+    if (
+        table
+        and e4.get("P3_verdict") == "refuted"
+        and all(
+            max(v[0] for v in row.values()) - min(v[0] for v in row.values())
+            < 0.05 * min(v[0] for v in row.values())
+            for row in table.values()
+        )
+    ):
+        out["P3"] = (
+            "e is flat in γ_min at every drift (within 5 %); refuted because the floor helps a "
+            "little without drift. A visit re-reads every cell of the member, so the floor "
+            "forgets old E steps, not old votes: the drift lives in the data, out of its reach"
         )
     e7 = summary.get("E7", {})
     variants = [e7[k] for k in ("exact", "stored") if isinstance(e7.get(k), dict)]
@@ -1124,6 +1175,57 @@ def _markdown(summary: Record) -> str:
                 + " |"
             )
         lines.append("")
+        checks = e4.get("P3_checks", {})
+        if checks:
+            best = ", ".join(f"{s}: {b}" for s, b in e4.get("P3_best", {}).items())
+            lines.append(f"Best γ_min by drift share: {best}.")
+            if "delta0_none_minus_best" in checks:
+                gap, se = checks["delta0_none_minus_best"]
+                lines.append(
+                    f"Without drift, e(none) − e(best), paired by seed: {_fmt(gap, 3)} ± {_fmt(se, 2)}."
+                )
+            for key, value in checks.items():
+                if key.endswith("_best_minus_ends"):
+                    share = key.removeprefix("share").removesuffix("_best_minus_ends")
+                    ends = "; ".join(f"{_fmt(m, 3)} ± {_fmt(s, 2)}" for m, s in value)
+                    lines.append(f"Share {share}, e(end) − e(best) for none and 0.2: {ends}.")
+            c = e4.get("P3_controls", {})
+            lines.append(
+                f"Control of the polish {'passed' if c.get('ok') else 'failed'} "
+                f"({c.get('count', 0)} setpoints, largest gap {_fmt(c.get('max_gap', float('nan')), 2)})."
+            )
+            for point in e4.get("P3_controls_failed", []):
+                lines.append(
+                    f"  - failed control: share {point['share']}, γ_min {point['floor']}, "
+                    f"{point['time']:g} h: e {_fmt(point['e'], 3)} by Aitken, "
+                    f"{_fmt(point['e_full'], 3)} fully polished"
+                    + (" (batch flagged, left out of e)." if point["flagged"] else ".")
+                )
+            lines.append("")
+        for key, title in (
+            ("P3_truth_members", "TV of the memberships to the truth at 216 h"),
+            ("P3_regret", "prequential regret per batch from 132 h"),
+        ):
+            values = e4.get(key, {})
+            if not values:
+                continue
+            lines += [
+                f"Exploratory, the error to the truth: {title}, mean, and minus none paired by seed:",
+                "",
+                "| Drift share | " + " | ".join(f"γ_min = {f}" for f in floors) + " |",
+                "| --- |" + " --- |" * len(floors),
+            ]
+            for share, row in values.items():
+                lines.append(
+                    f"| {share} | "
+                    + " | ".join(
+                        f"{_fmt(row[f]['mean'], 4)} ({_fmt(row[f]['minus_none'][0], 2)} ± "
+                        f"{_fmt(row[f]['minus_none'][1], 2)})"
+                        for f in floors
+                    )
+                    + " |"
+                )
+            lines.append("")
         gains = e4.get("P3_polish_gain", {})
         if gains:
             lines += [
