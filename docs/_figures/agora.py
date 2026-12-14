@@ -1,17 +1,17 @@
 # Copyright 2026 CiviqHub SAS
 # SPDX-License-Identifier: Apache-2.0
 
-"""Draw the figures of the pages on the triangle of verdicts.
+"""Draw the figures of the pages on the Agora.
 
 Every position, verdict and certainty on these figures is computed by the engine
-(:func:`~civiqhub_selene.ordinal.place`, :class:`~civiqhub_selene.ordinal.VerdictTriangle`,
+(:func:`~civiqhub_selene.ordinal.place`, :class:`~civiqhub_selene.ordinal.Agora`,
 :func:`~civiqhub_selene.ordinal.verdicts.leik_weights`); the script only draws them. The
 votes are synthetic, drawn from a generator with a fixed seed. Each figure is written
-twice, for the light and the dark theme of the site, under ``docs/_static/verdicts/``.
+twice, for the light and the dark theme of the site, under ``docs/_static/agora/``.
 
 Run it from the root of the repository, with the ``viz`` extra installed::
 
-    python docs/_figures/verdicts.py
+    python docs/_figures/agora.py
 
 The figures are committed; run the script again when the engine or a figure changes.
 """
@@ -28,15 +28,15 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Circle, FancyBboxPatch, Polygon
 
 from civiqhub_selene.ordinal import (
+    Agora,
     Histograms,
     VerdictRule,
-    VerdictTriangle,
     VoteCounts,
     place,
 )
 from civiqhub_selene.ordinal.verdicts import leik_weights
 
-OUT = Path(__file__).resolve().parents[1] / "_static" / "verdicts"
+OUT = Path(__file__).resolve().parents[1] / "_static" / "agora"
 SEED = 20261203
 H = math.sqrt(3) / 2
 MINUS = "\N{MINUS SIGN}"
@@ -239,7 +239,7 @@ def synthetic_items() -> Histograms:
 
 def hero(theme: Theme) -> None:
     rule = VerdictRule()
-    result = VerdictTriangle().estimate(synthetic_items(), seed=SEED).value
+    result = Agora().estimate(synthetic_items(), seed=SEED).value
     figure, ax = setup(theme, 6.4, 5.6)
     regions(ax, rule, theme)
     frame(ax, theme)
@@ -276,7 +276,7 @@ def hero(theme: Theme) -> None:
         fontsize=8,
         color=theme.muted,
     )
-    save(figure, "triangle", theme)
+    save(figure, "agora", theme)
 
 
 def bars(ax, counts: tuple[int, ...], theme: Theme) -> None:
@@ -406,7 +406,7 @@ def certainty(theme: Theme) -> None:
     base = (1, 1, 3, 6, 4)
     for ax, scale in ((axes[0], 1), (axes[1], 10)):
         counts = tuple(scale * n for n in base)
-        result = VerdictTriangle(kept_samples=400).estimate(
+        result = Agora(kept_samples=400).estimate(
             Histograms([VoteCounts(counts, name="item")]), seed=SEED
         )
         item = result.value.items[0]

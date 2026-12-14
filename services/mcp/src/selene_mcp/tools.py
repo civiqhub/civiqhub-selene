@@ -5,7 +5,7 @@
 
 Every number an answer carries comes from ``civiqhub_selene``: the position and the verdict
 from :func:`~civiqhub_selene.ordinal.verdicts.place` and the rule, the certainty from the
-posterior draws of :class:`~civiqhub_selene.ordinal.verdicts.VerdictTriangle`. This module
+posterior draws of :class:`~civiqhub_selene.ordinal.verdicts.Agora`. This module
 only selects, orders by input and explains which setting would change a call; it does not
 define any metric. Every answer repeats the settings, the engine version and the
 fingerprint of the data, so that an agent can cite and redo it.
@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 import civiqhub_selene
-from civiqhub_selene.ordinal.verdicts import INDETERMINATE, VERDICTS, VerdictTriangle
+from civiqhub_selene.ordinal.verdicts import INDETERMINATE, VERDICTS, Agora
 from selene_mcp import __version__
 from selene_mcp.datasets import (
     MAX_LEVELS,
@@ -91,7 +91,7 @@ def _round(value: float) -> float:
 
 
 def _engine() -> dict[str, Any]:
-    method = VerdictTriangle.method()
+    method = Agora.method()
     return {
         "package": "civiqhub-selene",
         "version": civiqhub_selene.__version__,
@@ -199,7 +199,8 @@ def describe_pipeline() -> dict[str, Any]:
     """What the server computes, the settings an agent can change, and what it never shows."""
     return {
         "engine": _engine(),
-        "what": "Each item is placed in a triangle whose corners are reject, debate and adopt, "
+        "what": "Each item is placed in the Agora, a triangle whose corners are reject, "
+        "debate and adopt, "
         "from its votes counted per level of an ordered scale (2 to "
         f"{MAX_LEVELS} levels). The debate weight is the Leik ordinal dispersion; the rule "
         "reads a verdict from the position; the certainty is the share of Dirichlet posterior "

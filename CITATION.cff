@@ -8,7 +8,10 @@ abstract: >-
   Version 0.3.0 holds the contract every method shares, the vote counts of the
   ordinal family, co-clustering with single and mixed membership and a random or
   spectral start, on items that may each use their own scale, optional graphs and
-  figures, and an HTTP service that runs the single-membership model.
+  figures, and an HTTP service that runs the single-membership model. The
+  development version 0.4.0.dev0 adds the Agora (Agora Gathers Opinions to Rule
+  on Amendments), which reads a verdict per item from Leik's ordinal transport
+  metric, with its certainty.
 authors:
   - given-names: Yanis
     family-names: Gomes

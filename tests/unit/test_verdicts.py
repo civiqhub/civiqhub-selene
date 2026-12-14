@@ -13,10 +13,10 @@ from civiqhub_selene.ordinal import VoteCounts
 from civiqhub_selene.ordinal.verdicts import (
     MIN_LEVELS,
     VERDICTS,
+    Agora,
     Histograms,
     LevelCounts,
     VerdictRule,
-    VerdictTriangle,
     VerdictWeights,
     leik_dispersion,
     leik_weights,
@@ -116,7 +116,7 @@ def test_the_rule() -> None:
         VerdictRule(debate_threshold=1.5)
 
 
-def test_posterior_draws_are_reproducible_and_in_the_triangle() -> None:
+def test_posterior_draws_are_reproducible_and_in_the_agora() -> None:
     votes = VoteCounts((0, 2, 3, 3, 7))
     first = posterior_weights(votes, 50, random.Random("7:a"))
     second = posterior_weights(votes, 50, random.Random("7:a"))
@@ -148,7 +148,7 @@ ITEMS = [
 
 
 def test_the_estimator_calls_each_item() -> None:
-    result = VerdictTriangle(draws=200, kept_samples=10).estimate(Histograms(ITEMS), seed=3)
+    result = Agora(draws=200, kept_samples=10).estimate(Histograms(ITEMS), seed=3)
     calls = {item.name: item.call for item in result.value.items}
     assert calls["against"] == "reject"
     assert calls["for"] == "adopt"
@@ -163,19 +163,19 @@ def test_the_estimator_calls_each_item() -> None:
 
 
 def test_the_estimator_does_not_depend_on_the_order_of_the_items() -> None:
-    estimator = VerdictTriangle(draws=100)
+    estimator = Agora(draws=100)
     forward = estimator.estimate(Histograms(ITEMS), seed=5).value.items
     backward = estimator.estimate(Histograms(ITEMS[::-1]), seed=5).value.items
     assert {item.name: item for item in forward} == {item.name: item for item in backward}
 
 
 def test_few_votes_wait() -> None:
-    result = VerdictTriangle(draws=50, min_votes=10).estimate(Histograms(ITEMS), seed=0)
+    result = Agora(draws=50, min_votes=10).estimate(Histograms(ITEMS), seed=0)
     assert {item.name: item.call for item in result.value.items}["few"] == "waiting"
 
 
 def test_no_item_is_an_explained_absence() -> None:
-    result = VerdictTriangle().estimate(Histograms([]), seed=0)
+    result = Agora().estimate(Histograms([]), seed=0)
     assert not result.is_available
 
 
@@ -185,11 +185,11 @@ def test_no_item_is_an_explained_absence() -> None:
 )
 def test_bad_settings_are_refused(settings_: dict[str, object]) -> None:
     with pytest.raises(InvalidParameterError):
-        VerdictTriangle(**settings_)  # type: ignore[arg-type]
+        Agora(**settings_)  # type: ignore[arg-type]
 
 
-def test_the_registry_declares_the_triangle() -> None:
-    assert default_registry()["ordinal.verdict_triangle"].load() is VerdictTriangle
+def test_the_registry_declares_the_agora() -> None:
+    assert default_registry()["ordinal.agora"].load() is Agora
 
 
 @given(st.lists(st.integers(0, 30), min_size=5, max_size=5).filter(any))
@@ -254,7 +254,7 @@ def test_the_estimator_reads_mixed_scales() -> None:
             LevelCounts((5, 5, 0, 0, 0, 0, 0, 0, 0, 0), "ten"),
         ]
     )
-    result = VerdictTriangle(draws=50, kept_samples=5).estimate(data, seed=7)
+    result = Agora(draws=50, kept_samples=5).estimate(data, seed=7)
     calls = {item.name: item.verdict for item in result.value.items}
     assert calls == {"five": "adopt", "three": "adopt", "ten": "reject"}
     assert LevelCounts((0, 1, 9), "three").levels == 3

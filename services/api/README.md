@@ -15,7 +15,7 @@ Four versions move separately:
 
 | Version | Where it lives | Changes when |
 | --- | --- | --- |
-| Contract | `info.version` of `openapi.yaml`, `1.4.0`; the path prefix `/v1` is its major | the HTTP contract changes |
+| Contract | `info.version` of `openapi.yaml`, `1.4.1`; the path prefix `/v1` is its major | the HTTP contract changes |
 | Service | `version` of [`pyproject.toml`](pyproject.toml) (`selene-api`) | the server changes, for example a compatible fix |
 | Engine | `civiqhub_selene.__version__`, and the SHA-256 of the wheel the image installs | the scientific package changes |
 | Image | the digest of `ghcr.io/civiqhub/civiqhub-selene` | any of the above, or a dependency, changes |
@@ -172,8 +172,8 @@ the contract.
 ## Kind `regime.histogram`, schema 1
 
 Where the votes on each item stand, from its histogram of votes alone (added in 1.3.0):
-the triangle of verdicts of the engine (`VerdictTriangle`, registered as
-`ordinal.verdict_triangle`). The kind `coclustering.single` is unchanged.
+The Agora of the engine (`Agora`, registered as
+`ordinal.agora`). The kind `coclustering.single` is unchanged.
 
 - **Counts only.** `items` lists each item at one revision, `{id, revision, counts}`,
   where `counts` is the number of votes at the scores -2, -1, 0, +1 and +2, in this
@@ -209,7 +209,7 @@ the triangle of verdicts of the engine (`VerdictTriangle`, registered as
 
 ## Kind `regime.histogram`, schema 2
 
-The same triangle, for items on scales of any number of ordered levels (added in 1.4.0).
+The same Agora, for items on scales of any number of ordered levels (added in 1.4.0).
 Schema 1 is unchanged.
 
 - **Scales.** `scales` declares each scale, `{id, scores}`, with 2 to 11 strictly
@@ -244,13 +244,13 @@ Schema 1 is unchanged.
   scales (yes or no, four answers, five scores), two planted groups and blocks, and its
   expected result, reproduced under the same tolerances.
 - `coclustering-single-2/invalid/*`: each refusal of a scale, as for schema 1.
-- `regime-histogram-1/reference`: seven invented histograms, one per call of the triangle
+- `regime-histogram-1/reference`: seven invented histograms, one per call of the Agora
   of verdicts (with `min_votes` 5, an item of three votes and an item without a vote
   wait), and its expected result, reproduced under the same tolerances;
   `regime-histogram-1/no-items` is its explained absence and
   `regime-histogram-1/invalid/*` each of its refusals.
 - `regime-histogram-2/reference`: nine invented histograms on scales of 2, 3, 4, 5, 7 and
-  10 levels, every call of the triangle, and its expected result;
+  10 levels, every call of the Agora, and its expected result;
   `regime-histogram-2/invalid/*` each refusal of a scale.
 - `examples/*`: a job in each state, a job of schema 2 (`job-succeeded-scales`), a job of
   `regime.histogram` (`job-succeeded-regime`) and error bodies.

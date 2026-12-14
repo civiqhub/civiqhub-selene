@@ -8,7 +8,7 @@
   "created_at": "2026-11-25T12:00:00Z",
   "service": {
     "service_version": "0.1.0",
-    "contract_version": "1.4.0",
+    "contract_version": "1.4.1",
     "engine_version": "0.1.0.dev0"
   },
   "state": "succeeded",
@@ -20,7 +20,7 @@
     "available": true,
     "provenance": {
       "method": {
-        "name": "verdict_triangle",
+        "name": "agora",
         "version": "0.1.0",
         "reference": "Leik, R. K. (1966). A measure of ordinal consensus. Pacific Sociological Review, 9(2), 85-90."
       },
@@ -44,7 +44,7 @@
       "dependencies": {
         "python": "3.13.18"
       },
-      "fingerprint": "2d7a63e9d7cd647a"
+      "fingerprint": "bc709b6819d1c74f"
     },
     "value": {
       "items": [

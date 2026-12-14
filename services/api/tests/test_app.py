@@ -176,7 +176,7 @@ def test_the_service_describes_itself(tmp_path: pathlib.Path, schema_validator: 
             {
                 "kind": "regime.histogram",
                 "schema_versions": [1, 2],
-                "method": {"name": "verdict_triangle", "version": "0.1.0"},
+                "method": {"name": "agora", "version": "0.1.0"},
             },
         ]
         assert info["limits"]["max_voters"] == 2000

@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from civiqhub_selene.ordinal.verdicts import VerdictRule, VerdictTriangle
+from civiqhub_selene.ordinal.verdicts import Agora, VerdictRule
 from selene_mcp import tools
 from selene_mcp.datasets import Dataset, load_datasets
 
@@ -34,9 +34,7 @@ def test_get_verdicts_equals_the_engine_called_directly(datasets: dict[str, Data
         certainty_threshold=0.7,
         random_seed=7,
     )
-    estimator = VerdictTriangle(
-        rule=VerdictRule(debate_threshold=0.35, neutral_band=0.1), certainty=0.7
-    )
+    estimator = Agora(rule=VerdictRule(debate_threshold=0.35, neutral_band=0.1), certainty=0.7)
     engine = estimator.estimate(datasets[EXAMPLE].histograms(), seed=7).value
     assert [item["id"] for item in answer["items"]] == [entry.name for entry in engine.items]
     for item, entry in zip(answer["items"], engine.items, strict=True):
@@ -54,13 +52,13 @@ def test_get_verdicts_equals_the_engine_called_directly(datasets: dict[str, Data
         "posterior_draws": 400,
         "random_seed": 7,
     }
-    assert answer["engine"]["method"] == "verdict_triangle"
+    assert answer["engine"]["method"] == "agora"
     assert answer["dataset"]["fingerprint"] == EXAMPLE_FINGERPRINT
 
 
 def test_defaults_are_the_engine_defaults(datasets: dict[str, Dataset]) -> None:
     settings = tools.get_verdicts(datasets, EXAMPLE)["settings"]
-    engine = VerdictTriangle()
+    engine = Agora()
     assert settings["debate_threshold"] == engine.rule.debate_threshold
     assert settings["neutral_band"] == engine.rule.neutral_band
     assert settings["certainty_threshold"] == engine.certainty

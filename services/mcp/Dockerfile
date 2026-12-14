@@ -78,7 +78,7 @@ ARG SOURCE=https://github.com/civiqhub/civiqhub-selene
 ARG PYTHON_IMAGE
 
 LABEL org.opencontainers.image.title="selene-mcp" \
-      org.opencontainers.image.description="MCP server of the SELENE engine: read-only verdicts of the triangle, on aggregates only" \
+      org.opencontainers.image.description="MCP server of the SELENE engine: read-only verdicts of the Agora, on aggregates only" \
       org.opencontainers.image.source="${SOURCE}" \
       org.opencontainers.image.documentation="https://civiqhub.github.io/civiqhub-selene/dev/mcp.html" \
       org.opencontainers.image.revision="${COMMIT}" \

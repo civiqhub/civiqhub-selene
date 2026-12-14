@@ -17,7 +17,7 @@
 openapi: 3.1.1
 info:
   title: SELENE service API
-  version: 1.4.0
+  version: 1.4.1
   summary: Internal HTTP contract of the SELENE computation service.
   description: |
     The SELENE service runs computations of the open-source engine `civiqhub-selene` on a
@@ -1376,7 +1376,7 @@ components:
       description: |
         A submission of the kind `regime.histogram`, payload schema 1, since contract
         1.3.0: the votes of each item counted per score, and the settings of the
-        triangle of verdicts.
+        Agora.
       type: object
       additionalProperties: false
       required: [kind, schema_version, submission_key, payload]
@@ -1398,7 +1398,7 @@ components:
         The histograms of votes of the items of one project, each at one revision: for
         each item, how many votes each score of the product scale received, from -2 to
         +2. No voter and no individual vote: only counts. The engine
-        (`VerdictTriangle`) places each item between reject, debate and adopt, reads
+        (`Agora`) places each item between reject, debate and adopt, reads
         its verdict and says how sure that verdict is. The server refuses with
         `invalid_request` two items with the same identifier, an item whose counts add
         up to more than 9007199254740991 votes, and `kept_samples` above `draws`. A
@@ -1450,7 +1450,7 @@ components:
           maximum: 9007199254740991
     RegimeHistogramV1Parameters:
       description: |
-        Settings of the triangle of verdicts. A missing setting takes the default
+        Settings of the Agora. A missing setting takes the default
         written here, which the contract tests keep equal to the engine default; the
         effective value enters the content fingerprint and the provenance of the result.
       type: object
@@ -1613,7 +1613,7 @@ components:
         value:
           $ref: "#/components/schemas/VerdictsValue"
     VerdictWeights:
-      description: Three weights that sum to one, the place of an item in the triangle.
+      description: Three weights that sum to one, the place of an item in the Agora.
       type: object
       required: [reject, debate, adopt]
       properties:

@@ -1,12 +1,12 @@
 # Mesurer le dissensus
 
-The height of a proposal in the [triangle of verdicts](index.md) is a measure of dissensus: how far the votes are from a consensus. Several measures exist, and they do not agree. This page shows what the engine measures, why, and what the choice changes for a group that reads the result. The tests of the repository run every Python block of this page and compare what it prints with the output shown. The data are synthetic.
+The height of a proposal in the [Agora](index.md) is a measure of dissensus: how far the votes are from a consensus. Several measures exist, and they do not agree. This page shows what the engine measures, why, and what the choice changes for a group that reads the result. The tests of the repository run every Python block of this page and compare what it prints with the output shown. The data are synthetic.
 
 ## Dissensus as a distance to the nearest consensus
 
 Votes on an agreement scale are ordered: $+1$ is closer to $+2$ than to $-2$. A measure of dissensus that respects this order can be read as a cost: **how many steps on the scale the votes would have to move for everyone to agree**, on whichever level is cheapest to reach.
 
-Leik's ordinal dispersion (Leik, 1966) is exactly that cost, scaled from $0$ to $1$. For a scale of $K$ levels, with $a_c$ the share of the votes above the threshold $c$, the engine computes
+Leik's ordinal dispersion (Leik, 1966) is exactly that cost, scaled from $0$ to $1$. Because it prices a disagreement by the steps the votes must travel, these pages call it **Leik's ordinal transport metric**; the ordinal Gini below is the transport metric the engine does not use. For a scale of $K$ levels, with $a_c$ the share of the votes above the threshold $c$, the engine computes
 
 $$
 d = \frac{1}{K - 1} \sum_{c=1}^{K-1} 2 \min(a_c, 1 - a_c),
@@ -71,15 +71,15 @@ The two functions of this block are written here for the comparison only; the en
 
 ```{raw} html
 <figure class="selene-figure selene-figure--narrow">
-  <img class="only-light" src="../_static/verdicts/leik-gini-light.svg" alt="Two curves of the disagreement at one threshold against the share of votes above it. Leik is a tent, straight from 0 to 1 at one half and back to 0. Gini is a parabola above it. At a share of 10 %, Leik gives 20 % and Gini 36 %.">
-  <img class="only-dark" src="../_static/verdicts/leik-gini-dark.svg" alt="Two curves of the disagreement at one threshold against the share of votes above it. Leik is a tent, straight from 0 to 1 at one half and back to 0. Gini is a parabola above it. At a share of 10 %, Leik gives 20 % and Gini 36 %.">
+  <img class="only-light" src="../_static/agora/leik-gini-light.svg" alt="Two curves of the disagreement at one threshold against the share of votes above it. Leik is a tent, straight from 0 to 1 at one half and back to 0. Gini is a parabola above it. At a share of 10 %, Leik gives 20 % and Gini 36 %.">
+  <img class="only-dark" src="../_static/agora/leik-gini-dark.svg" alt="Two curves of the disagreement at one threshold against the share of votes above it. Leik is a tent, straight from 0 to 1 at one half and back to 0. Gini is a parabola above it. At a share of 10 %, Leik gives 20 % and Gini 36 %.">
   <figcaption>The disagreement each measure counts at one threshold. Gini rises fast as soon as a minority appears; Leik counts a minority at twice its size, and no more.</figcaption>
 </figure>
 ```
 
 ## What the choice changes for a consultation
 
-A measure that inflates small minorities sends most proposals to *debate*, and a triangle where almost everything is to debate tells a group nothing. To see the effect, draw 2,000 histograms of 1,000 votes whose shares are uniformly spread over every possible distribution of the five levels, and count those whose dissensus reaches the default debate threshold, $0.40$:
+A measure that inflates small minorities sends most proposals to *debate*, and an Agora where almost everything is to debate tells a group nothing. To see the effect, draw 2,000 histograms of 1,000 votes whose shares are uniformly spread over every possible distribution of the five levels, and count those whose dissensus reaches the default debate threshold, $0.40$:
 
 ```python
 import random
@@ -129,22 +129,22 @@ Leik's weights have a geometric cost. Between two neighbouring unanimities, say 
 
 ```{raw} html
 <figure class="selene-figure">
-  <img class="only-light" src="../_static/verdicts/straightening-light.svg" alt="Two triangles filled with 3,000 random histograms. On the left, the Leik weights: four small triangles along the base, shaded, hold no point. On the right, after straightening, the points fill the whole triangle down to the base.">
-  <img class="only-dark" src="../_static/verdicts/straightening-dark.svg" alt="Two triangles filled with 3,000 random histograms. On the left, the Leik weights: four small triangles along the base, shaded, hold no point. On the right, after straightening, the points fill the whole triangle down to the base.">
+  <img class="only-light" src="../_static/agora/straightening-light.svg" alt="Two triangles filled with 3,000 random histograms. On the left, the Leik weights: four small triangles along the base, shaded, hold no point. On the right, after straightening, the points fill the whole triangle down to the base.">
+  <img class="only-dark" src="../_static/agora/straightening-dark.svg" alt="Two triangles filled with 3,000 random histograms. On the left, the Leik weights: four small triangles along the base, shaded, hold no point. On the right, after straightening, the points fill the whole triangle down to the base.">
   <figcaption>3,000 random histograms of the five-score scale. Left: Leik's weights, from <code>leik_weights</code>, never enter the four shaded notches. Right: the straightened positions, from <code>place</code>, reach the whole triangle.</figcaption>
 </figure>
 ```
 
-{py:func}`~civiqhub_selene.ordinal.verdicts.straighten` maps the reachable region onto the whole triangle. The map is affine on each of $2(K-1)$ small triangles that fan out from the top, so it keeps the order of the polarity and of the dissensus, keeps each unanimity at its place on the base, and sends the two outer splits (half at $-2$ and half at $-1$, and its mirror) to the corners. {py:func}`~civiqhub_selene.ordinal.place` is the straightened position; [The ordinal family](../model/ordinal.md#the-triangle-of-verdicts) gives its formulas.
+{py:func}`~civiqhub_selene.ordinal.verdicts.straighten` maps the reachable region onto the whole triangle. The map is affine on each of $2(K-1)$ small triangles that fan out from the top, so it keeps the order of the polarity and of the dissensus, keeps each unanimity at its place on the base, and sends the two outer splits (half at $-2$ and half at $-1$, and its mirror) to the corners. {py:func}`~civiqhub_selene.ordinal.place` is the straightened position; [The ordinal family](../model/ordinal.md#the-agora) gives its formulas.
 
 Straightening is one answer to the notches. Another, a projection on three camps (against, neutral, for), is under study: it reaches every point without a map, but places a vote at $+1$ and a vote at $+2$ at the same point. The engine implements the straightening; the choice between the two is not settled.
 
 ## Dissensus as a mirror
 
-For a group, a high dissensus is information, not a defect of the vote. The triangle lets a group ask itself three questions, each answered by one reading of the same weights:
+For a group, a high dissensus is information, not a defect of the vote. The Agora lets a group ask itself three questions, each answered by one reading of the same weights:
 
 - **Where do we already agree?** The proposals near the base: their verdict can be acted on.
-- **Where are we divided, and how deeply?** The proposals high in the triangle; the higher, the more evenly split. They are where a debate is worth its time.
+- **Where are we divided, and how deeply?** The proposals high in the Agora; the higher, the more evenly split. They are where a debate is worth its time.
 - **What don't we know yet?** The proposals called *uncertain* or *waiting*: too few votes to say. Collecting more votes, not arguing, is the next step for them.
 
 ## References
