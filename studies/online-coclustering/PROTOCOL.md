@@ -260,3 +260,7 @@ refit does, by up to 5e-7 in TV between one thread and four, since OpenBLAS spli
 large products by thread. Between the code before and after deviation 1, the memberships
 differ by 1e-12 and the laws of the cells by 1e-13, but the latent mean of the co-cluster
 of seed 4 that holds no votes moves by 0.017: no vote constrains it, so rounding sets it.
+
+Once E7 had been read, the report also lists, for P7, the paired difference of e with its
+SE, the share of seeds left in a worse local maximum, and each control of the polish that
+failed with its two values of e (Aitken and full polish). The verdict is unchanged.

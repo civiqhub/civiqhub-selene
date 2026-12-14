@@ -705,12 +705,20 @@ def report_e7(raw: Path) -> Record:
     polish_gain: Record = defaultdict(dict)
     gap: Record = defaultdict(dict)
     runs: Record = defaultdict(list)
+    failed: Record = defaultdict(list)
     for job in _jobs(raw, "E7"):
         spec = _load(job / "job.json")
         order = "sorted" if spec["sorted"] else "random"
         for variant in ("exact", "stored"):
             run = _run(job / f"{variant}.json")
             runs[variant].append(run)
+            # Read by no verdict: where the control of the polish fails, and which way.
+            failed[variant] += [
+                {"order": order, "seed": spec["seed"], "time": p["time"], "e": p["e"]}
+                | {"e_full": p["e_full"], "gap": p["full_gap"]}
+                for p in run["setpoints"]
+                if p.get("full_gap", 0.0) > 0.2
+            ]
             points = [p for p in run["setpoints"] if p["time"] <= 120.0 + 1e-9 and not p["flagged"]]
             during[(variant, order)][spec["seed"]] = float(np.mean([p["e"] for p in points]))
             polish_gain[(variant, order)][spec["seed"]] = float(np.mean([_gain(p) for p in points]))
@@ -744,6 +752,7 @@ def report_e7(raw: Path) -> Record:
                 np.mean([g > 0.01 for g in gap[(variant, "random")].values()])
             ),
             "controls": _controls(runs[variant]),
+            "controls_failed": failed[variant],
             "polish_gain_sorted": _mean_se(list(polish_gain[(variant, "sorted")].values())),
             "polish_gain_random": _mean_se(list(polish_gain[(variant, "random")].values())),
         }
@@ -999,6 +1008,22 @@ def _markdown(summary: Record) -> str:
                 f"{_fmt(line['gap_sorted'][0], 3)} / {_fmt(line['gap_random'][0], 3)} | {line['verdict']} |"
             )
         lines.append("")
+        for variant in ("exact", "stored"):
+            line = e7[variant]
+            diff, se = line["difference"]
+            lines.append(
+                f"{variant}: e sorted minus e random, paired by seed, {_fmt(diff, 3)} ± {_fmt(se, 2)}; "
+                f"seeds in a worse local maximum at the measure (J gap above 0.01 per cell) "
+                f"{line['share_worse_sorted']:.0%} sorted, {line['share_worse_random']:.0%} random; "
+                f"control of the polish {'passed' if line['controls']['ok'] else 'failed'} "
+                f"({line['controls']['count']} setpoints, largest gap {_fmt(line['controls']['max_gap'], 2)})."
+            )
+            for point in line.get("controls_failed", []):
+                lines.append(
+                    f"  - failed control: {point['order']}, seed {point['seed']}, {point['time']:g} h: "
+                    f"e {_fmt(point['e'], 3)} by Aitken, {_fmt(point['e_full'], 3)} fully polished."
+                )
+            lines.append("")
     return "\n".join(lines) + "\n"
 
 
