@@ -856,11 +856,17 @@ def _readings(summary: Record) -> dict[str, str]:
     if (
         lines
         and all(v.get("stability_holds") for v in lines)
+        and all(
+            c.get("runs_under_bound") == c.get("runs")
+            for c in (v.get("controls_after_freeze", {}) for v in lines)
+        )
         and e3b.get("P2b_verdict") == "refuted"
     ):
         out["P2b"] = (
-            "stability holds everywhere (no drift, κ̂ < 1, a > 0); the refutation bears on κ̂ "
-            "from a regression on a plateau (see the controls of P2b)"
+            "stability holds everywhere (no drift, κ̂ < 1, a > 0) and the plateau stays under "
+            "the bound; the refutation bears on κ̂ from the regression of a norm on its lag, "
+            "which measures how long the norm persists, not the contraction of the state "
+            "(see the controls of P2b: coupled transient)"
         )
     e7 = summary.get("E7", {})
     variants = [e7[k] for k in ("exact", "stored") if isinstance(e7.get(k), dict)]
@@ -1064,6 +1070,45 @@ def _markdown(summary: Record) -> str:
                 f"{_fmt(d['ratio_to_kappa_low_setpoints'], 3)} |"
             )
         lines.append("")
+    if e3b:
+        rows = [
+            (key, line)
+            for key, line in e3b.items()
+            if isinstance(line, dict) and "controls_after_freeze" in line
+        ]
+        if rows:
+            lines += [
+                "Controls of P2b asked after E3b had been read, by no verdict: the ratio",
+                "(1 − κ̂) / (1 − κ_ref) by the regression of the verdict (OLS), with e two setpoints",
+                "back as an instrument for e one setpoint back (IV), and, for EXACT, from two",
+                "copies of the estimator restarted at 132 h, one perturbed, that see the same",
+                "batches (coupled: no polishing, no plateau); then the plateau of e over the",
+                "second half against the bound mean(δ) / (1 − κ_ref^6) of statement 3b.",
+                "κ_low + growth: 1 − κ_low of the setpoints plus the growth per batch of the shown",
+                "cells over the second half, which dilutes a gap measured in shares.",
+                "The slope of a norm on its lag measures how long the norm persists, not the",
+                "contraction of the state (PROTOCOL.md, added after the freeze): the coupled",
+                "column is the one that measures the contraction.",
+                "",
+                "| Configuration | OLS | IV | coupled | κ_low + growth | plateau of e | bound | runs under the bound |",
+                "| --- | --- | --- | --- | --- | --- | --- | --- |",
+            ]
+            for key, line in rows:
+                c = line["controls_after_freeze"]
+                ref = line["one_minus_kappa_reference"]
+                pair = c.get("coupled", {}).get("one_minus_kappa")
+                coupled_text = (
+                    f"{_fmt(pair[0] / ref, 3)} ± {_fmt(pair[1] / ref, 2)}" if pair else ""
+                )
+                plateau, bound = c.get("plateau"), c.get("bound")
+                lines.append(
+                    f"| {key} | {_fmt(line['ratio_to_reference'], 3)} | "
+                    f"{_fmt(c.get('ratio_iv', float('nan')), 3)} | {coupled_text} | "
+                    f"{_fmt(c.get('linear_plus_growth', float('nan')) / ref, 3)} | "
+                    f"{_fmt(plateau[0], 3) if plateau else ''} | {_fmt(bound[0], 3) if bound else ''} | "
+                    f"{c.get('runs_under_bound', '')}/{c.get('runs', '')} |"
+                )
+            lines.append("")
     e4 = summary.get("E4", {})
     if e4.get("P3_table"):
         lines += ["## P3: the floor on the member step under drift (E4)", ""]
@@ -1093,42 +1138,6 @@ def _markdown(summary: Record) -> str:
                     f"| {share} | "
                     + " | ".join(f"{_fmt(c[0], 4)} ± {_fmt(c[1], 2)}" for c in cells)
                     + " |"
-                )
-            lines.append("")
-    if e3b:
-        rows = [
-            (key, line)
-            for key, line in e3b.items()
-            if isinstance(line, dict) and "controls_after_freeze" in line
-        ]
-        if rows:
-            lines += [
-                "Controls of P2b asked after E3b had been read, by no verdict: the ratio",
-                "(1 − κ̂) / (1 − κ_ref) by the regression of the verdict (OLS), with e two setpoints",
-                "back as an instrument for e one setpoint back (IV), and, for EXACT, from two",
-                "copies of the estimator restarted at 132 h, one perturbed, that see the same",
-                "batches (coupled: no polishing, no plateau); then the plateau of e over the",
-                "second half against the bound mean(δ) / (1 − κ_ref^6) of statement 3b.",
-                "κ_low + growth: 1 − κ_low of the setpoints plus the growth per batch of the shown",
-                "cells over the second half, which dilutes a gap measured in shares.",
-                "",
-                "| Configuration | OLS | IV | coupled | κ_low + growth | plateau of e | bound | runs under the bound |",
-                "| --- | --- | --- | --- | --- | --- | --- | --- |",
-            ]
-            for key, line in rows:
-                c = line["controls_after_freeze"]
-                ref = line["one_minus_kappa_reference"]
-                pair = c.get("coupled", {}).get("one_minus_kappa")
-                coupled_text = (
-                    f"{_fmt(pair[0] / ref, 3)} ± {_fmt(pair[1] / ref, 2)}" if pair else ""
-                )
-                plateau, bound = c.get("plateau"), c.get("bound")
-                lines.append(
-                    f"| {key} | {_fmt(line['ratio_to_reference'], 3)} | "
-                    f"{_fmt(c.get('ratio_iv', float('nan')), 3)} | {coupled_text} | "
-                    f"{_fmt(c.get('linear_plus_growth', float('nan')) / ref, 3)} | "
-                    f"{_fmt(plateau[0], 3) if plateau else ''} | {_fmt(bound[0], 3) if bound else ''} | "
-                    f"{c.get('runs_under_bound', '')}/{c.get('runs', '')} |"
                 )
             lines.append("")
     e7 = summary.get("E7", {})

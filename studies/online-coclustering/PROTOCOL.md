@@ -281,3 +281,15 @@ authors of the predictions asked for three controls of P2b, read by no verdict:
 The report sets next to them the rate the linearisation gives on the stream: 1 − κ_low of
 the setpoints plus the growth per batch of the shown cells, which dilutes a gap measured
 in shares and which the fixed-table reference leaves out.
+
+The instrument does not remove the gap for EXACT (OLS 10.0, IV 9.94 at R = 20), so the
+gap is not attenuation. The authors of the predictions then traced it to the regression
+itself: the slope of a norm e_b on its lag measures how long the norm persists, not the
+contraction κ of the state. For x_b = K x_{b-1} + d_b with independent Gaussian inputs,
+the slope of the L1 norm on its lag is about 0.70 when every mode contracts at 0.86 (the
+correlation of |X| and |Y| for a Gaussian pair with correlation 0.86), and 0.41 to 0.46
+when the modes spread over 0.3 to 0.86. A lower slope means a larger 1 − κ̂, hence a
+larger ratio. The frozen regression was therefore mis-specified for this question; what
+statement 3b predicts on the stream is the bound on the plateau and the contraction of
+the state, which the coupled transient measures. The verdict of P2b stays as the frozen
+rule gives it.
