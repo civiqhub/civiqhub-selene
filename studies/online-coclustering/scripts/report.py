@@ -511,6 +511,48 @@ def _descriptive(runs: list[Record], pass_every: int | None) -> Record:
     return out
 
 
+STREAM_MIDDLE = 132.0
+
+
+def _coupled(raw: Path) -> Record:
+    """The coupled transients of ``scripts/p2b_controls.py``, by pass period: 1 - kappa."""
+    path = raw / "E3b" / "P2b_coupled.json"
+    if not path.exists():
+        return {}
+    by_period: Record = defaultdict(list)
+    for record in _load(path):
+        by_period[int(record["pass_every"])].append(1 - record["kappa"])
+    return {period: {"one_minus_kappa": _mean_se(values)} for period, values in by_period.items()}
+
+
+def _p2b_controls(
+    y: np.ndarray, x: np.ndarray, z: np.ndarray, plateaus: list[tuple[float, float]], ref: float
+) -> Record:
+    """Added after the freeze, read by no verdict: two controls of P2b on the records of E3b.
+
+    The instrumental variable: ``e_{b-2}`` stands for ``e_{b-1}`` (just identified), which
+    removes the attenuation of the slope if the errors on e are independent from one
+    setpoint to the next. The bound of statement 3b: the plateau of e over the second half
+    against ``mean(delta) / (1 - kappa_ref^6)``, per run.
+    """
+    out: Record = {}
+    if y.size >= 3:
+        beta = np.linalg.solve(z.T @ x, z.T @ y)
+        step = float(beta[0])
+        kappa = step ** (1 / 6) if step > 0 else float("nan")
+        out["kappa_iv"] = kappa
+        out["kappa_iv_step6"] = step
+        out["ratio_iv"] = (1 - kappa) / ref if np.isfinite(kappa) and ref > 0 else float("nan")
+    if plateaus and ref > 0:
+        shrink = 1 - (1 - ref) ** 6
+        bounds = [move / shrink for _, move in plateaus]
+        out["plateau"] = _mean_se([e for e, _ in plateaus])
+        out["bound"] = _mean_se(bounds)
+        out["runs_under_bound"] = sum(e <= b for (e, _), b in zip(plateaus, bounds, strict=True))
+        out["runs"] = len(plateaus)
+    return out
+
+
 def report_e3b(raw: Path) -> Record:
     out: Record = {}
     groups: Record = defaultdict(list)
@@ -523,8 +565,10 @@ def report_e3b(raw: Path) -> Record:
                 groups[(spec["pass_every"], variant)].append((spec["seed"], _run(path)))
         if (job / "replay.json").exists():
             replays[spec["pass_every"]].append(_load(job / "replay.json"))
+    coupled = _coupled(raw)
     for (pass_every, variant), runs in sorted(groups.items()):
         rows_y, rows_x, slopes, e_means = [], [], [], []
+        iv_y, iv_x, iv_z, plateaus, growth = [], [], [], [], []
         flagged = 0
         for _, run in runs:
             batches, e, delta, usable, _ = _setpoints(run)
@@ -533,10 +577,25 @@ def report_e3b(raw: Path) -> Record:
                 if usable[k] and usable[k - 1] and np.isfinite(delta[k]):
                     rows_y.append(e[k])
                     rows_x.append([e[k - 1], delta[k], 1.0])
+                    if k >= 2 and usable[k - 2]:
+                        iv_y.append(e[k])
+                        iv_x.append([e[k - 1], delta[k], 1.0])
+                        iv_z.append([e[k - 2], delta[k], 1.0])
             half = batches > batches.max() / 2
             if half.sum() >= 3:
                 slopes.append(float(np.polyfit(batches[half], e[half], 1)[0]))
             e_means.append(float(np.mean(e[half])))
+            # Growth of the shown cells per batch over the second half: a gap in shares is
+            # diluted by it, on top of the contraction of the visits and passes.
+            cells = np.array([p["cells"] for p in run["setpoints"]], dtype=np.float64)
+            times = np.array([p["time"] for p in run["setpoints"]], dtype=np.float64)
+            later = times >= STREAM_MIDDLE - 1e-9
+            if later.sum() >= 2:
+                span = times[later][-1] - times[later][0]
+                growth.append(float(np.log(cells[later][-1] / cells[later][0]) / span))
+            moves = delta[half & usable & np.isfinite(delta)]
+            if moves.size:
+                plateaus.append((float(np.mean(e[half & usable])), float(np.mean(moves))))
         x, y = np.array(rows_x), np.array(rows_y)
         coef = np.linalg.lstsq(x, y, rcond=None)[0] if y.size >= 3 else np.full(3, np.nan)
         kappa_step = float(coef[0])
@@ -565,7 +624,15 @@ def report_e3b(raw: Path) -> Record:
             "controls": _controls([run for _, run in runs]),
             "descriptive": _descriptive([run for _, run in runs], pass_every),
         }
+        line["controls_after_freeze"] = _p2b_controls(
+            np.array(iv_y), np.array(iv_x), np.array(iv_z), plateaus, ref
+        )
+        if variant == "exact" and pass_every in coupled:
+            line["controls_after_freeze"]["coupled"] = coupled[pass_every]
         low = line["descriptive"].get("kappa_low_setpoints_median", float("nan"))
+        if growth:
+            line["controls_after_freeze"]["growth"] = _mean_se(growth)
+            line["controls_after_freeze"]["linear_plus_growth"] = (1 - low) + float(np.mean(growth))
         line["descriptive"]["ratio_to_kappa_low_setpoints"] = (
             (1 - kappa) / (1 - low)
             if np.isfinite(kappa) and np.isfinite(low) and low < 1
@@ -990,6 +1057,42 @@ def _markdown(summary: Record) -> str:
                     f"| {share} | "
                     + " | ".join(f"{_fmt(c[0], 4)} ± {_fmt(c[1], 2)}" for c in cells)
                     + " |"
+                )
+            lines.append("")
+    if e3b:
+        rows = [
+            (key, line)
+            for key, line in e3b.items()
+            if isinstance(line, dict) and "controls_after_freeze" in line
+        ]
+        if rows:
+            lines += [
+                "Controls of P2b asked after E3b had been read, by no verdict: the ratio",
+                "(1 − κ̂) / (1 − κ_ref) by the regression of the verdict (OLS), with e two setpoints",
+                "back as an instrument for e one setpoint back (IV), and, for EXACT, from two",
+                "copies of the estimator restarted at 132 h, one perturbed, that see the same",
+                "batches (coupled: no polishing, no plateau); then the plateau of e over the",
+                "second half against the bound mean(δ) / (1 − κ_ref^6) of statement 3b.",
+                "κ_low + growth: 1 − κ_low of the setpoints plus the growth per batch of the shown",
+                "cells over the second half, which dilutes a gap measured in shares.",
+                "",
+                "| Configuration | OLS | IV | coupled | κ_low + growth | plateau of e | bound | runs under the bound |",
+                "| --- | --- | --- | --- | --- | --- | --- | --- |",
+            ]
+            for key, line in rows:
+                c = line["controls_after_freeze"]
+                ref = line["one_minus_kappa_reference"]
+                pair = c.get("coupled", {}).get("one_minus_kappa")
+                coupled_text = (
+                    f"{_fmt(pair[0] / ref, 3)} ± {_fmt(pair[1] / ref, 2)}" if pair else ""
+                )
+                plateau, bound = c.get("plateau"), c.get("bound")
+                lines.append(
+                    f"| {key} | {_fmt(line['ratio_to_reference'], 3)} | "
+                    f"{_fmt(c.get('ratio_iv', float('nan')), 3)} | {coupled_text} | "
+                    f"{_fmt(c.get('linear_plus_growth', float('nan')) / ref, 3)} | "
+                    f"{_fmt(plateau[0], 3) if plateau else ''} | {_fmt(bound[0], 3) if bound else ''} | "
+                    f"{c.get('runs_under_bound', '')}/{c.get('runs', '')} |"
                 )
             lines.append("")
     e7 = summary.get("E7", {})

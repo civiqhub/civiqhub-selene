@@ -40,7 +40,7 @@ from selene_stream.fixed import fixed_table, follow, visit_plan
 from selene_stream.observe import Cold
 from selene_stream.online import OnlineMixedMembership, Settings, Start
 from selene_stream.polish import decay_rate, polish
-from selene_stream.references import Fit, cold_fit, truth_parameters
+from selene_stream.references import Fit, cold_fit, truth_parameters, warm_parameters
 from selene_stream.run import Plan, run
 from selene_stream.scenarios import arrival_phase, drift, stationary
 from selene_stream.simulate import simulate
@@ -618,3 +618,64 @@ def p5_weighted(seed: int, beta: float, job: Path) -> dict[str, Any]:
             "own_mass": own.tolist(),
         }
     return out
+
+
+def coupled_transient(
+    seed: int, pass_every: int, *, mix: float = 0.1, at: float | None = None
+) -> dict[str, Any]:
+    """Added after the freeze, read by no verdict: the rate at which the stream of E3b
+    forgets a perturbation, measured without polishing (a control of P2b asked for by the
+    authors of the predictions).
+
+    The EXACT estimator of E3b runs to ``at`` (the middle of the stream by default). Two
+    copies are restarted there from its warm state, one with its memberships mixed with
+    uniform ones (weight ``mix``), as :func:`_perturbed` does; both then see the same
+    batches. With the same data and the same visits, the gap of their tables
+    ``||s_a - s_b||_1`` (``s`` = expected counts of each co-cluster and state over the shown
+    cells, as for e) decays at the contraction rate of the stream. No polished setpoint and
+    no plateau enter the measure. The rate per batch is the slope of the log of the gap,
+    fitted from the end of the first period to the end of the stream, where the gap
+    stays above 1e-10.
+    """
+    log, _ = simulate(stationary(), STREAM_HORIZON, seed=seed)
+    first = _first_fit(log, STREAM_START, 1.2, seed)
+    settings = _stream_settings("exact", beta=1.2, pass_every=pass_every)
+    plan = Plan(settings=settings, seed=seed)
+    state = OnlineMixedMembership(settings, seed=seed)
+    state.start(log.snapshot(STREAM_START), first.start())
+    state.settle(iterations=plan.settle_iterations, burn_in=plan.settle_burn_in)
+    middle = STREAM_START + (STREAM_HORIZON - STREAM_START) / 2 if at is None else at
+    batches = list(log.batches(plan.width, start=STREAM_START))
+    for batch in batches:
+        if batch.end <= middle + 1e-9:
+            state.apply(batch)
+    snapshot = log.snapshot(middle)
+    warm = warm_parameters(state, snapshot)
+    copies = [_perturbed(snapshot, warm, settings, seed=seed, mix=m) for m in (0.0, mix)]
+
+    def shares(copy: OnlineMixedMembership) -> FloatArray:
+        counts: FloatArray = np.asarray(copy.s_counts, dtype=np.float64)
+        share: FloatArray = counts / counts.sum()
+        return share
+
+    gaps = [float(np.abs(shares(copies[0]) - shares(copies[1])).sum())]
+    for batch in batches:
+        if batch.end > middle + 1e-9:
+            for copy in copies:
+                copy.apply(batch)
+            gaps.append(float(np.abs(shares(copies[0]) - shares(copies[1])).sum()))
+    gap = np.array(gaps)
+    steps = np.arange(gap.size)
+    keep = (steps >= pass_every) & (gap > 1e-10)
+    slope = float(np.polyfit(steps[keep], np.log(gap[keep]), 1)[0]) if keep.sum() > 2 else np.nan
+    return {
+        "seed": seed,
+        "pass_every": pass_every,
+        "mix": mix,
+        "at": middle,
+        "batches": int(gap.size - 1),
+        "gap_start": float(gap[0]),
+        "gap_end": float(gap[-1]),
+        "kappa": float(np.exp(slope)),
+        "gaps": gap.tolist(),
+    }

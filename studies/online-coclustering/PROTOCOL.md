@@ -264,3 +264,20 @@ of seed 4 that holds no votes moves by 0.017: no vote constrains it, so rounding
 Once E7 had been read, the report also lists, for P7, the paired difference of e with its
 SE, the share of seeds left in a worse local maximum, and each control of the polish that
 failed with its two values of e (Aitken and full polish). The verdict is unchanged.
+
+Once E3b had been read (P2b refuted on the ratio of 1 − κ̂ to the fixed-table rate), the
+authors of the predictions asked for three controls of P2b, read by no verdict:
+
+* the regression of the verdict with e two setpoints back as an instrument for e one
+  setpoint back, which removes the attenuation of the slope by errors on e that are
+  independent from one setpoint to the next;
+* a coupled transient (`scripts/p2b_controls.py`): two copies of EXACT restarted at 132 h
+  from the warm state, one with its memberships mixed with uniform ones (weight 0.1),
+  see the same batches; the rate at which their gap in shares decays needs no polished
+  setpoint and no plateau;
+* the plateau of e over the second half against the bound mean(δ) / (1 − κ_ref^6) of
+  statement 3b.
+
+The report sets next to them the rate the linearisation gives on the stream: 1 − κ_low of
+the setpoints plus the growth per batch of the shown cells, which dilutes a gap measured
+in shares and which the fixed-table reference leaves out.
