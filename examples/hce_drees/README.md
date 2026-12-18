@@ -1,24 +1,36 @@
-# HCE and DREES opinion surveys
+# HCE Sexism Barometer: ordinal co-clustering case study
 
-[HCE_DREES.ipynb](HCE_DREES.ipynb) is a worked example in French of ordinal co-clustering with SELENE. The saved tables and figures can be read directly on GitHub.
+[HCE.ipynb](HCE.ipynb) is the notebook of the course project of Probabilistic Graphical
+Models (MVA, 2026), in French. The saved tables and figures can be read directly on
+GitHub.
 
-| Survey | Data used | Question |
+| Part | What it computes | Data |
 | --- | --- | --- |
-| DREES Opinion Barometer, 2025 | 4,002 respondents, nine items, five ordered levels | Does allowing the response rate to vary across co-clusters improve prediction? |
-| HCE Sexism Barometer, 2026 report (2025 fieldwork) | 3,061 respondents, 22 Q10 items, six ordered levels | Does allowing a respondent’s role to vary between item blocks improve prediction? How do the learned blocks relate to the hostile and paternalistic item annotations? |
+| 1 · The foundation | The stochastic block model of Daudin, Picard and Robin (2008), recoded in NumPy: variational EM and ICL | simulated graphs |
+| 2 · Ordinal bipartite graphs | OLBM (one group per respondent) against MM-OLBM (one role per block of items), on held-out cells | planted matrix |
+| 3 · HCE | Do hostile and paternalistic items form two blocks? Does a respondent keep the same role on both? | 3,061 respondents, 22 Q10 items, six ordered levels |
+
+[HCE_DREES_deprecated.ipynb](HCE_DREES_deprecated.ipynb) is the earlier version, which
+also covered the DREES Opinion Barometer (2025 wave). It is kept for reference and no
+longer maintained.
 
 ## Run the notebook
 
-From the repository root, install the example dependencies in a Python 3.11+ environment and open the notebook.
+From the repository root, install the example dependencies in a Python 3.11+ environment
+and open the notebook.
 
 ```bash
 python -m pip install -e ".[blocks]" "pandas>=2.2" matplotlib jupyterlab
-python -m jupyter lab examples/hce_drees/HCE_DREES.ipynb
+python -m jupyter lab examples/hce_drees/HCE.ipynb
 ```
 
-Set `PGM_DATA_DIR` before starting Jupyter, or edit `DATA` in the first code cell, to point to a local directory containing the survey extracts.
+Parts 1 and 2 use simulated data only. For part 3, download the
+[HCE public CSV](https://www.data.gouv.fr/datasets/barometre-sexisme-2026-1) and name it
+`base-de-donnees-toluna-harris-barometre-sexisme-vague-5-2025-dgcs-hce-.csv`. Put it next
+to the notebook or in `data/`, or set `PGM_DATA_DIR` to its folder before starting
+Jupyter. The notebook also accepts the project's prepared `q10_principal.csv`,
+`metadonnees_repondants.csv` and `dictionnaire_items.csv` in the same directory.
 
-- **HCE** — Download the [HCE public CSV](https://www.data.gouv.fr/datasets/barometre-sexisme-2026-1) and name it `base-de-donnees-toluna-harris-barometre-sexisme-vague-5-2025-dgcs-hce-.csv`. The notebook also accepts the project’s prepared `q10_principal.csv`, `metadonnees_repondants.csv`, and `dictionnaire_items.csv` in the same directory. It estimates both models from these local data.
-- **DREES** — The default reads the aggregate results saved by the authors of the DREES analysis. To re-estimate the models, place `barometre2025_diff.csv` from the [DREES Opinion Barometer](https://data.drees.solidarites-sante.gouv.fr/explore/assets/431_le-barometre-d-opinion/) in the data directory and set `RECALCULER_DREES = True`. The archived results cover the smaller search grid.
-
-Read predictive scores within each survey. The HCE models use four respondent groups and two item blocks on the same held-out cells. The archived DREES comparison uses different dimensions for the two model families. The notebook records seeds, masking rules and SELENE versions. Respondent-level files stay in the local data directory.
+Read predictive scores within the survey: both models use four respondent groups and two
+item blocks on the same held-out cells. The notebook records seeds, masking rules and
+SELENE versions. Respondent-level files stay in the local data directory.
