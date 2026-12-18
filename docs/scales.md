@@ -1,4 +1,4 @@
-# Échelles par proposition
+# Items on several scales
 
 The questions of a survey are not asked on one scale: one question takes yes or no, another four answers from "strongly disagree" to "strongly agree", a third the five scores of the agreement scale. The engine keeps the scale of each item, reads each vote on it, and never takes the level of one scale for the level of another. This page shows how to declare the scales, what a model does with them, and how to read a result. The tests of the repository run every Python block of this page and compare what it prints with the output shown. The data are synthetic.
 

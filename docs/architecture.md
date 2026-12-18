@@ -1,6 +1,6 @@
 # Architecture
 
-This page describes how the engine is built: the contract every method shares, the data of co-clustering, and the pipeline a block model runs through. It is written for whoever adds a method or reviews one. The definition of each method lives in its docstring; its derivation, in the notation every page shares, lives in the [Mathematical model](model/index.md).
+This page describes how the engine is built: the contract every method shares, the data of co-clustering, and the pipeline a block model runs through. It is written for whoever adds a method or reviews one. The definition of each method lives in its docstring; its derivation, in the notation every page shares, lives in [Block models](model/index.md). To propose a change, read [`CONTRIBUTING.md`](https://github.com/civiqhub/civiqhub-selene/blob/develop/CONTRIBUTING.md): it gives the procedure, the sign-off of each commit and the checks a pull request must pass.
 
 ## Six rules
 
@@ -173,7 +173,7 @@ A step uses the response model through four calls:
 
 3. Add a test class that inherits `EstimatorContract`, unit tests on known cases, property-based tests for the invariants, and reference vectors under `tests/vectors` with their tolerance.
 4. Create the page of its module in the reference. `docs/README.md`, in the repository, says how; a test fails as long as a public module has no page.
-5. Write its derivation in a page of the [Mathematical model](model/index.md), following the outline that `docs/README.md` gives, and add each of its public names to [From the API to the formulas](model/api-to-formulas.md). A test fails as long as a public name of the modules it lists has no row there.
+5. Write its derivation in a page of the [Block models](model/index.md), following the outline that `docs/README.md` gives, and add each of its public names to [From the API to the formulas](model/api-to-formulas.md). A test fails as long as a public name of the modules it lists has no row there.
 
 ## Tests
 

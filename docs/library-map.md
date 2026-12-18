@@ -1,6 +1,6 @@
 # Finding your way
 
-This page says where each thing lives: which module to import, which page of the reference to read, which file to open, and which page of the [Mathematical model](model/index.md) derives what it computes. To understand why the engine is built this way, read [Architecture](architecture.md). [From the API to the formulas](model/api-to-formulas.md) links each public name to its formulas.
+This page says where each thing lives: which module to import, which page of the reference to read, which file to open, and which page of the [Block models](model/index.md) derives what it computes. To understand why the engine is built this way, read [Architecture](architecture.md). [From the API to the formulas](model/api-to-formulas.md) links each public name to its formulas.
 
 ## Four parts
 
@@ -20,7 +20,7 @@ Importing `civiqhub_selene` or `civiqhub_selene.ordinal` never loads NumPy. Impo
 | I want to | Use | Module | Model |
 | --- | --- | --- | --- |
 | Count the votes of one item | {py:class}`~civiqhub_selene.ordinal.counts.VoteCounts` | [`ordinal.counts`](reference/civiqhub_selene.ordinal.counts.md) | [The data](model/data.md#the-votes-of-a-group-on-a-block) |
-| Count the votes of one item on a scale of any number of levels | {py:class}`~civiqhub_selene.ordinal.verdicts.LevelCounts` | [`ordinal.verdicts`](reference/civiqhub_selene.ordinal.verdicts.md) | [Règle, certitude et échelles](agora/settings.md#scales-of-any-length) |
+| Count the votes of one item on a scale of any number of levels | {py:class}`~civiqhub_selene.ordinal.verdicts.LevelCounts` | [`ordinal.verdicts`](reference/civiqhub_selene.ordinal.verdicts.md) | [Rule, certainty and scales](agora/settings.md#scales-of-any-length) |
 | Hold the votes of many voters on many items | {py:class}`~civiqhub_selene.blocks.data.VoteMatrix` | [`blocks.data`](reference/civiqhub_selene.blocks.data.md) | [The data](model/data.md#three-states-per-cell) |
 | Load a wide survey CSV into a vote matrix | {py:func}`~civiqhub_selene.blocks.survey.read_survey_csv` | [`blocks.survey`](reference/civiqhub_selene.blocks.survey.md) | [The data](model/data.md#three-states-per-cell) |
 | Align voter attributes to the matrix | {py:class}`~civiqhub_selene.blocks.covariates.VoterCovariates` | [`blocks.covariates`](reference/civiqhub_selene.blocks.covariates.md) | — |
@@ -29,7 +29,7 @@ Importing `civiqhub_selene` or `civiqhub_selene.ordinal` never loads NumPy. Impo
 | Draw synthetic votes with a known truth | {py:func}`~civiqhub_selene.blocks.synthetic.make_votes` | [`blocks.synthetic`](reference/civiqhub_selene.blocks.synthetic.md) | [The data](model/data.md#a-generative-process-make_votes) |
 | Read a matrix through groups and blocks | {py:meth}`VoteMatrix.group_by <civiqhub_selene.blocks.data.VoteMatrix.group_by>`, {py:class}`~civiqhub_selene.blocks.data.GroupedVotes` | [`blocks.data`](reference/civiqhub_selene.blocks.data.md) | [The data](model/data.md#the-votes-of-a-group-on-a-block) |
 
-In a vote matrix, a cell is voted, shown without a vote, or not shown. An empty cell is never a zero nor a neutral answer. [Échelles par proposition](scales.md) follows items on several scales, from the declaration of their scales to the reading of a result.
+In a vote matrix, a cell is voted, shown without a vote, or not shown. An empty cell is never a zero nor a neutral answer. [Items on several scales](scales.md) follows items on several scales, from the declaration of their scales to the reading of a result.
 
 ### Run a method
 
@@ -107,7 +107,7 @@ Import from the package when the name is exported there: it is the shorter path,
 | [`tests/`](https://github.com/civiqhub/civiqhub-selene/tree/develop/tests) | Unit tests (one file per module), property-based tests, and reference vectors with their tolerance |
 | [`docs/`](https://github.com/civiqhub/civiqhub-selene/tree/develop/docs) | The pages of this site |
 | [`examples/`](https://github.com/civiqhub/civiqhub-selene/tree/develop/examples) | Notebooks that run the block models from end to end, on synthetic data: see [Examples](examples.md) |
-| [`services/api/`](https://github.com/civiqhub/civiqhub-selene/tree/develop/services/api) | The HTTP wrapper of the engine. It installs the library and never reimplements it. [Service de calcul](service.md) says how a submission becomes a computation of the engine, with the symbols of the model |
+| [`services/api/`](https://github.com/civiqhub/civiqhub-selene/tree/develop/services/api) | The HTTP wrapper of the engine. It installs the library and never reimplements it. [Computation service](service.md) says how a submission becomes a computation of the engine, with the symbols of the model |
 
 In the reference, the **[source]** link next to a name opens the code that defines it.
 

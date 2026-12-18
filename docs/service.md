@@ -1,4 +1,4 @@
-# Service de calcul
+# Computation service
 
 Checked against the code of `develop` at commit `c29d115`.
 
@@ -131,3 +131,9 @@ A job of the kind `regime.histogram` (since contract 1.3.0) is one estimation of
 ## Job life
 
 A job is `running`, then `succeeded` or `failed`; no other state exists in the contract. The caller chooses a `submission_key`: the same key with the same content returns the same job, and the same key with another content is refused. A finished job is kept for a bounded time and a bounded number of jobs, and in memory only: after that, or after a restart, the job is unknown. The [README of the service](https://github.com/civiqhub/civiqhub-selene/blob/develop/services/api/README.md#the-job-envelope) gives the operations, the errors, the limits and the retention of an instance.
+
+```{toctree}
+:hidden:
+
+MCP server <mcp>
+```

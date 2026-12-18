@@ -1,4 +1,4 @@
-# L’Agora
+# The Agora
 
 *AGORA: Agora Gathers Opinions to Rule on Amendments.* The name is a recursive acronym: the Agora gathers the opinions of a group on each proposal and reads, under a rule the group chose ({py:class}`~civiqhub_selene.ordinal.VerdictRule`), whether to adopt, reject or debate it.
 
@@ -35,7 +35,7 @@ Each proposal gets three weights that sum to one: *reject*, *debate* and *adopt*
 </figure>
 ```
 
-The height comes from Leik's ordinal transport metric, the share of the scale the votes would have to travel to agree: [Mesurer le dissensus](dissensus.md) says why this one, and what the other candidates would have done.
+The height comes from Leik's ordinal transport metric, the share of the scale the votes would have to travel to agree: [Measuring dissensus](dissensus.md) says why this one, and what the other candidates would have done.
 
 ## Place the proposals of a consultation
 
@@ -83,7 +83,7 @@ Each line reads as a sentence:
 - **tree plan** leans towards *adopt*, but with 15 votes only 74 % of the posterior draws agree: the call is *uncertain* rather than a verdict.
 - **bus fares** has 9 votes, fewer than the 10 the computation requires: it is *waiting*, whatever its position.
 
-The *call* is what an interface shows: a verdict when it is sure enough, *uncertain* when it is not, *waiting* when there are too few votes. [Règle, certitude et échelles](settings.md) says how each setting changes it.
+The *call* is what an interface shows: a verdict when it is sure enough, *uncertain* when it is not, *waiting* when there are too few votes. [Rule, certainty and scales](settings.md) says how each setting changes it.
 
 ## From votes to a call
 
@@ -112,7 +112,7 @@ As of the development branch (`develop`), contract 1.4.1 of the service:
 | Certainty | The share of posterior draws, Dirichlet with Jeffreys' prior, that give the same verdict; *uncertain* under 80 % | — |
 | Scales | Any scale of $K \geq 2$ ordered levels, with {py:class}`~civiqhub_selene.ordinal.LevelCounts` | — |
 | Service | The kind `regime.histogram` of the [service](../service.md#the-kind-regimehistogram), on histograms only | — |
-| Other measures | Leik's dispersion only | Gini and the variance appear in [Mesurer le dissensus](dissensus.md) as comparisons; no function of the engine computes them |
+| Other measures | Leik's dispersion only | Gini and the variance appear in [Measuring dissensus](dissensus.md) as comparisons; no function of the engine computes them |
 | Over time | One snapshot of the votes | How a proposal moves in the Agora as votes arrive |
 
 ## What the Agora does not say
@@ -124,7 +124,5 @@ As of the development branch (`develop`), contract 1.4.1 of the service:
 ```{toctree}
 :hidden:
 
-Mesurer le dissensus <dissensus>
-Règle, certitude et échelles <settings>
-Formules </model/ordinal>
+Rule, certainty and scales <settings>
 ```

@@ -1,4 +1,4 @@
-# Serveur MCP
+# MCP server
 
 `selene-mcp`, under `services/mcp` in the repository, is an [MCP](https://modelcontextprotocol.io) server of the engine. It gives an agent the Agora of a set of items (reject, debate, adopt), each verdict with its certainty, and the settings behind it, computed in process by `civiqhub_selene` of the same commit. This page says how to run it, configure it and connect an agent to it.
 

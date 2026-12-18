@@ -1,4 +1,4 @@
-# Mesurer le dissensus
+# Measuring dissensus
 
 The height of a proposal in the [Agora](index.md) is a measure of dissensus: how far the votes are from a consensus. Several measures exist, and they do not agree. This page shows what the engine measures, why, and what the choice changes for a group that reads the result. The tests of the repository run every Python block of this page and compare what it prints with the output shown. The data are synthetic.
 
@@ -152,3 +152,9 @@ For a group, a high dissensus is information, not a defect of the vote. The Agor
 - Leik, R. K. (1966). A measure of ordinal consensus. *Pacific Sociological Review*, 9(2), 85–90.
 - Berry, K. J., and Mielke, P. W., Jr. (1992). Assessment of variation in ordinal data. *Perceptual and Motor Skills*, 74(1), 63–66.
 - Blair, J., and Lacy, M. G. (2000). Statistics of ordinal variation. *Sociological Methods & Research*, 28(3), 251–280.
+
+```{toctree}
+:hidden:
+
+Formulas of the Agora </model/ordinal>
+```

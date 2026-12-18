@@ -13,6 +13,24 @@ Each symbol is followed by the name the code gives it, as a link to the referenc
 - $\mathbf{1}\{\cdot\}$ is 1 when the condition holds and 0 otherwise.
 - $e$ and $\pi$ written alone are the numbers $2.718\ldots$ and $3.141\ldots$; the share $\pi_q$ of a group always carries its index.
 
+## The same objects in the literature
+
+The letters of this section follow the code. The stochastic block model of Daudin, Picard and Robin (2008), and the poster *Who agrees with whom, and on what?*, written for the course on probabilistic graphical models of the MVA master (2026) with the models of this engine, write the same objects with other letters. Four letters change meaning from one to the other: $\pi$, $\rho$, $\theta$ and $\alpha$.
+
+| Object | This section | Daudin, Picard and Robin (2008) | The poster |
+| --- | --- | --- | --- |
+| Numbers of voters and of items | $M$, $P$ | $n$ nodes, one set | $n$ members, $m$ propositions |
+| Group of a voter, block of an item | $R_i$, $C_j$ | $Z_i$, the class of a node | $Z_i$, $W_j$ |
+| Shares of the groups, of the blocks | $\pi_q$, $\rho_l$ | $\alpha_q$, the shares of the classes | $\rho$, $\delta$ |
+| What a cell of a co-cluster does | $F_{qls}$, the probability of the state $s$ | $\pi_{ql}$, the probability of an edge | $F_{ql}(s)$ |
+| Share of the shown cells that carry a vote | $\nu_{ql}$ | — | $\Pi_{ql}$ |
+| Hidden opinion of a co-cluster | $\mu_{ql}$, $\sigma_{ql}$ | — | $\mu_{ql}$, $\sigma_{ql}$ |
+| Thresholds of the scale | $t_k$ | — | $\theta_k$ |
+| Memberships of a voter, of an item (mixed memberships) | $\boldsymbol{\theta}_i$, $\boldsymbol{\phi}_j$ | — | $a_i$, $b_j$ |
+| Role of a voter on a block | $c_l$, for the voter $i$ | — | $c_{il}$ |
+| Concentrations of the Dirichlet priors | $\alpha$, $\beta$ | — | $\gamma_a$, $\gamma_b$ |
+| Posterior probability of a class | — | $\tau_{iq}$, variational | — |
+
 ## The votes
 
 | Symbol | Meaning | Name in the code | Shape |
@@ -138,3 +156,10 @@ The pages that define these quantities give their formulas and the lines of the 
 | $\tau_{\mathrm{v}}$ | The debate threshold of a verdict | {py:attr}`~civiqhub_selene.ordinal.VerdictRule.debate_threshold` |
 | $\delta_{\mathrm{v}}$ | The neutral band of a verdict | {py:attr}`~civiqhub_selene.ordinal.VerdictRule.neutral_band` |
 | $\gamma_{\mathrm{v}}$ | The certainty from which a verdict is called | {py:attr}`~civiqhub_selene.ordinal.Agora.certainty` |
+
+```{toctree}
+:hidden:
+
+Glossary <glossary>
+References <references>
+```

@@ -1,4 +1,4 @@
-# Règle, certitude et échelles
+# Rule, certainty and scales
 
 The position of a proposal in the [Agora](index.md) depends on its votes only. Its verdict depends on a rule, and whether the verdict is shown depends on how sure it is. This page goes through each setting, the scales the Agora reads, and how the service runs the computation. The tests of the repository run every Python block of this page and compare what it prints with the output shown. The data are synthetic.
 

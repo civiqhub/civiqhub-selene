@@ -2,7 +2,7 @@
 
 The folder [`examples/`](https://github.com/civiqhub/civiqhub-selene/tree/develop/examples) of the repository holds notebooks that run SELENE from end to end: they load votes from a CSV file, start a block model, run a full inference and draw the result. They are saved with their outputs, so GitHub shows them without running them. The data are synthetic.
 
-| Notebook | What it shows | Mathematical model |
+| Notebook | What it shows | Method |
 | --- | --- | --- |
 | [`01_spectral_start.ipynb`](https://github.com/civiqhub/civiqhub-selene/blob/develop/examples/01_spectral_start.ipynb) | Load a vote matrix. Compute the regularised spectral embedding (DI-SIM, RSC); read its spectrum, its "star" and its projection onto the sphere; find groups and blocks before any model; see why the votes are encoded as states rather than as scores | [The starts](model/initialization.md#the-spectral-start) |
 | [`02_olbm.ipynb`](https://github.com/civiqhub/civiqhub-selene/blob/develop/examples/02_olbm.ipynb) | One group per voter, with {py:class}`~civiqhub_selene.blocks.single.LatentBlockModel`: choose the shape with the integrated likelihood, compare spectral and random starts, read the result and its provenance, draw the co-clusters, the sorted matrix and the agreement between groups, use the NetworkX graphs as data | [The latent block model](model/latent-block-model.md), [The starts](model/initialization.md), [Choosing the shape](model/choosing-the-shape.md#the-integrated-completed-likelihood), [Reading the results](model/reading-results.md) |
