@@ -97,13 +97,16 @@ Never commit data from real participants here, even anonymised: see
 
 ## Case study on public open data
 
-[`hce_drees/HCE_DREES.ipynb`](hce_drees/HCE_DREES.ipynb) is the one exception to the
-synthetic data of this folder: a case study, in French, that applies the ordinal single-
-and mixed-membership models to two opinion surveys published as public open data, the
-DREES Opinion Barometer and the HCE Sexism Barometer. No survey file is in the
-repository: whoever runs the notebook downloads the public files from data.gouv.fr and the
-DREES and points the notebook to them. The notebook is saved with aggregate results only
-(counts, shares, means and scores of groups and blocks), never a row per respondent.
-Because it needs those files, `tests/unit/test_examples.py`, which runs the notebooks at
-the top of this folder, does not run it. [Its README](hce_drees/README.md) gives the
-sources and the instructions.
+[`hce_drees/HCE.ipynb`](hce_drees/HCE.ipynb) is the one exception to the synthetic data
+of this folder: a case study, in French, written for the course project of Probabilistic
+Graphical Models (MVA). It recodes the stochastic block model of Daudin, Picard and Robin
+(2008) in NumPy, checks the ordinal single- and mixed-membership models on planted data,
+then applies them to a survey published as public open data, the HCE Sexism Barometer.
+No survey file is in the repository: whoever runs the notebook downloads the public file
+from data.gouv.fr and points the notebook to it. The notebook is saved with aggregate
+results only (counts, shares, means and scores of groups and blocks), never a row per
+respondent. Because it needs that file, `tests/unit/test_examples.py`, which runs the
+notebooks at the top of this folder, does not run it. [Its README](hce_drees/README.md)
+gives the sources and the instructions. The earlier version, which also covered the DREES
+Opinion Barometer, is kept as
+[`hce_drees/HCE_DREES_deprecated.ipynb`](hce_drees/HCE_DREES_deprecated.ipynb).
