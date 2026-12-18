@@ -74,5 +74,8 @@ def test_the_limits_of_the_data_are_the_code_limits() -> None:
 
 
 def test_the_page_is_in_the_table_of_contents() -> None:
+    """The page hangs under the page of the computation service, in the Guides section."""
+    service = (ROOT / "docs" / "service.md").read_text(encoding="utf-8")
     index = (ROOT / "docs" / "index.md").read_text(encoding="utf-8")
-    assert "<mcp>" in index
+    assert "<mcp>" in service
+    assert "<service>" in index
