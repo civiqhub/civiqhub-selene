@@ -29,6 +29,13 @@ Corneli, M., Bouveyron, C. and Latouche, P. (2020). Co-clustering of ordinal dat
 - Code: {py:class}`~civiqhub_selene.blocks.responses.OrdinalProbit`, docstring; {py:class}`~civiqhub_selene.blocks.LatentBlockModel` and {py:class}`~civiqhub_selene.blocks.MixedMembershipBlockModel`, docstring and reference, for the ordinal response model.
 - Pages: [The response models](response-models.md), [The latent block model](latent-block-model.md), [The mixed-membership model](mixed-membership.md).
 
+### Daudin, Picard and Robin (2008)
+
+Daudin, J.-J., Picard, F. and Robin, S. (2008). A mixture model for random graphs. *Statistics and Computing*, 18(2), 173–183. [doi:10.1007/s11222-007-9046-7](https://doi.org/10.1007/s11222-007-9046-7)
+
+- Code: none. The stochastic block model of a graph, estimated by variational expectation-maximisation, of which the latent block model is the bipartite form.
+- Pages: [Block models](index.md), [Notation](notation.md#the-same-objects-in-the-literature).
+
 ### Dempster, Laird and Rubin (1977)
 
 Dempster, A. P., Laird, N. M. and Rubin, D. B. (1977). Maximum likelihood from incomplete data via the EM algorithm. *Journal of the Royal Statistical Society, Series B*, 39(1), 1–22. [doi:10.1111/j.2517-6161.1977.tb01600.x](https://doi.org/10.1111/j.2517-6161.1977.tb01600.x)

@@ -31,11 +31,13 @@ This builds the documentation of the code you have, as one site without versions
 | `_static/fonts/` | Bricolage Grotesque (OFL 1.1) and `OFL.txt` |
 | `_static/civiqhub-logo-light.svg`, `_static/civiqhub-logo-dark.svg`, `_static/civiqhub-symbol-light.svg`, `_static/civiqhub-symbol-dark.svg` | The CiviqHub wordmark and symbol, light and dark |
 | `_static/logo.svg`, `_static/favicon.ico` | Former glyph and ICO, unused until NOTICE is updated |
-| `index.md` | The home page and the table of contents of the site: four sections, *Décider ensemble*, *Comprendre les groupes*, *Référence* and *Projet*. A page with children (`agora/index.md`, `model/index.md`) holds their table of contents |
-| `agora/` | The Agora, the measure of dissensus, the rule, the certainty and the scales: pages written by hand, first in the guide |
+| `index.md` | The home page and the table of contents of the site: four sections, *Get started*, *Guides*, *Methods* and *Reference* (see [The plan of the site](#the-plan-of-the-site)). A page with children (`agora/index.md`, `agora/dissensus.md`, `coclustering/load-votes.md`, `service.md`, `model/index.md`, `model/notation.md`, `reference/index.md`) holds their table of contents |
+| `agora/` | The Agora: how to use it and its settings (*Guides*), and the measure of dissensus (*Methods*). Pages written by hand |
+| `coclustering/` | The guides of co-clustering: load votes, run a model and read its result. Pages written by hand |
+| `_figures/home.py`, `_static/home/` | The script that draws the three figures of the home page, from the engine on synthetic votes for the first two, and the figures it writes, light and dark. Run `python docs/_figures/home.py` with the `viz` extra after a change of the engine or of a figure, and commit the figures |
 | `_figures/agora.py`, `_static/agora/` | The script that draws the figures of `agora/` from the engine, on synthetic votes, and the figures it writes, each in a light and a dark version. Run `python docs/_figures/agora.py` with the `viz` extra after a change of the engine or of a figure, and commit the figures |
-| `getting-started.md`, `scales.md`, `service.md`, `library-map.md`, `architecture.md`, `examples.md` | The guide: pages written by hand. `examples.md` presents the notebooks of `examples/`, which live outside the site |
-| `model/` | The mathematical model: the formulas the code computes, in one notation (`model/notation.md`); see [Write a page of the mathematical model](#write-a-page-of-the-mathematical-model) |
+| `getting-started.md`, `examples.md`, `scales.md`, `service.md`, `mcp.md`, `library-map.md`, `architecture.md` | Pages written by hand: the first steps and the examples (*Get started*), the scales and the service (*Guides*), the map of the library and the architecture (*Reference*). `examples.md` presents the notebooks of `examples/`, which live outside the site |
+| `model/` | The block models and the ordinal family (*Methods*): the formulas the code computes, in one notation (`model/notation.md`); see [Write a page of the mathematical model](#write-a-page-of-the-mathematical-model) |
 | `reference/` | The reference: one page per public module, generated from the docstrings |
 | `changelog.md` | Includes `CHANGELOG.md` from the root of the repository |
 | `_build/` | The output of the build. Not committed |
@@ -108,7 +110,7 @@ cp ofl/bricolagegrotesque/OFL.txt OFL.txt
 | `_static/version-switcher.js`, `_static/version-switcher.css` | Sélecteur de version de la publication, natif à ce dépôt, au style du thème |
 | `_templates/page.html` | Charge `theme-migrate.js` dans le `<head>` ; favicon sombre ; fil d'Ariane ; enveloppe d'accueil |
 | `_templates/sidebar/brand.html` | Marque : logo complet clair et sombre |
-| `_templates/sidebar/search.html` | Pilule : une loupe, « Rechercher... », badge Ctrl K |
+| `_templates/sidebar/search.html` | Pilule : une loupe, « Search... », badge Ctrl K |
 | `_templates/sidebar/version-switcher.html` | Emplacement du sélecteur de version, propre à ce dépôt |
 
 Les fichiers du thème repris de `civiqhub-py` portent l'en-tête Apache-2.0 de ce dépôt. `NOTICE` cite leur origine, Bricolage Grotesque, le glyphe, et le pied de page adapté de Furo (MIT).
@@ -215,10 +217,29 @@ A release needs nothing more for its documentation: when `main` receives the rel
 4. **Every Python block runs.** `tests/unit/test_docs_examples.py` runs the Python blocks of `README.md` and of every page of this folder, and compares what they print with the output the page shows.
 5. **Every reference to a name of the engine resolves.** The build fails on a name that does not exist.
 
-## Add a page to the guide
+## The plan of the site
+
+The sidebar sorts the pages by what the reader wants to do, in four sections:
+
+| Section | The reader wants to | Entries |
+| --- | --- | --- |
+| *Get started* | Know what the library does and try it | Overview, Install and first steps, Examples |
+| *Guides* | Do something with the library | Use the Agora, Load votes, Run a co-clustering, Service and MCP server |
+| *Methods* | Know why the numbers are what they are | Measuring dissensus, Block models, Notation and references |
+| *Reference* | Look up a name | API, Changelog, Architecture and contributing |
+
+Rules that keep the sidebar short:
+
+- **Four entries at most per section.** A new page goes under an existing entry, never at the top level.
+- **One subject, one page that holds it.** Other pages link to it in one sentence rather than explain it again.
+- **A guide opens on code that runs**, then its output, then the explanation. Formulas and the lines of the code that compute them belong to *Methods*; a guide links to them.
+- **One language, English**, titles included.
+- **A published address does not move.** A page that has to move leaves a redirection behind.
+
+## Add a page
 
 1. Create `docs/my-page.md`. It starts with one title of level 1.
-2. Add `my-page` to a `toctree` of `index.md`, or of the page it belongs under (`agora/index.md`, `model/index.md`). A page that is in no table of contents fails the build. Keep the sidebar short: a new page goes under an existing entry rather than at the top level.
+2. Add `my-page` to the `toctree` of the page it belongs under (see [The plan of the site](#the-plan-of-the-site)). A page that is in no table of contents fails the build.
 3. Build the site.
 
 Link to another page with a relative Markdown link: `[Architecture](architecture.md)`. Link to a heading with the anchor GitHub gives it: `[the contract](architecture.md#the-contract-of-a-method)`.
@@ -343,7 +364,7 @@ What the model and the code do not do.
 The articles the page draws on.
 ````
 
-Add the page to the `toctree` of the caption "Mathematical model" in `index.md`, and replace its line "(not written yet)" in `model/index.md` by a link. A public name that the page derives gets its row in `model/api-to-formulas.md`: `tests/unit/test_docs_model.py` fails as long as a name of the modules it lists has no row, or a numbered equation of the section is cited nowhere there.
+Add the page to the `toctree` of `model/index.md`, and replace its line "(not written yet)" in `model/index.md` by a link. A public name that the page derives gets its row in `model/api-to-formulas.md`: `tests/unit/test_docs_model.py` fails as long as a name of the modules it lists has no row, or a numbered equation of the section is cited nowhere there.
 
 ## The reference
 

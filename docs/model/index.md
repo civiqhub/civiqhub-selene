@@ -1,8 +1,27 @@
-# Co-clustering
+# Block models
 
 Co-clustering finds groups of voters and blocks of items that vote alike: who agrees with whom, and on what. Where the [Agora](../agora/index.md) reads each item on its own, co-clustering reads the whole matrix of votes. This section writes down its mathematics as the code computes it: the data a block model reads, the models of co-clustering, how they are estimated and started, how a shape is compared to another, and what a result says. It is written for whoever wants to check a result, review a method or extend one: each formula comes with the name the code gives each symbol, and with the file that computes it.
 
-The guide says how to use the library; the reference says what each name does. This section says why the numbers are what they are.
+The guides say how to use the library; the reference says what each name does. This section says why the numbers are what they are.
+
+## From the stochastic block model to the models of SELENE
+
+The two models of the engine close a line of models in which each step changes one thing in the step before it.
+
+| Model | Reads | Membership | Estimated by | Shape compared by |
+| --- | --- | --- | --- | --- |
+| Stochastic block model (Daudin, Picard and Robin 2008) | A graph: a binary relation between the nodes of one set | One class | Variational expectation-maximisation | The integrated classification likelihood |
+| Latent block model (Govaert and Nadif 2003) | A matrix whose rows and columns are two different sets | One group of rows; each column to one block | Classification expectation-maximisation | — |
+| Ordinal latent block model (Corneli, Bouveyron and Latouche 2020) | Ordinal answers: a hidden normal opinion cut by thresholds, with answers missing not at random | One group; each item to one block | Classification expectation-maximisation | The integrated completed likelihood |
+| {py:class}`~civiqhub_selene.blocks.LatentBlockModel` | Votes on scales of two levels or more, with three states per cell | One group; each item to one block | Classification expectation-maximisation | The integrated completed likelihood, or votes held out |
+| {py:class}`~civiqhub_selene.blocks.MixedMembershipBlockModel` | The same votes | One group on each block of items | Exact expectation-maximisation over every choice of a group per block | Votes held out |
+
+Two choices of the engine differ from the stochastic block model as it is usually taught:
+
+- **No variational approximation.** The single-membership model maximises the classified likelihood, as Govaert and Nadif do, and the mixed-membership model computes its expectation step exactly, over the $Q^L$ profiles of a voter. [The latent block model](latent-block-model.md#beside-the-classified-likelihood) says what the variational route would add.
+- **Abstention is modelled, exposure is not.** Each co-cluster has its own rate of votes among the cells shown, so an abstention is a state the models read. The cells that were not shown are left out of the likelihood, as missing at random ([The data](data.md#the-cells-that-are-not-shown)): the engine does not model which items a voter was shown.
+
+[Notation](notation.md#the-same-objects-in-the-literature) maps the letters of these pages to those of Daudin, Picard and Robin (2008) and of the course poster that uses the engine.
 
 ## The code is the authority
 
@@ -42,9 +61,7 @@ The pages build on one another, in this order. Those that are not written yet ar
 ```{toctree}
 :hidden:
 
-Notation <notation>
 The data <data>
-Échelles par proposition </scales>
 The response models <response-models>
 The latent block model <latent-block-model>
 The mixed-membership model <mixed-membership>
@@ -54,6 +71,4 @@ Choosing the shape <choosing-the-shape>
 Reading the results <reading-results>
 Cost and numerical safeguards <complexity>
 From the API to the formulas <api-to-formulas>
-Glossary <glossary>
-References <references>
 ```

@@ -1,4 +1,4 @@
-# Référence de l'API
+# API reference
 
 Every public name of the engine, with its definition. These pages are generated from the docstrings of the code: they describe the version shown at the top of the site and cannot drift from it.
 
@@ -20,6 +20,7 @@ To find a name from what you want to do, start from [Finding your way](../librar
 :hidden:
 :maxdepth: 2
 
+Finding your way <../library-map>
 civiqhub_selene
 civiqhub_selene.ordinal
 civiqhub_selene.blocks
